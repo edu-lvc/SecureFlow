@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.support import EXAMPLES, LAUNCHER, REPO_ROOT, run_cli, temporary_project, write_project
+from tests.support import EXAMPLES, LAUNCHER, REPO_ROOT, run_cli, temporary_project
 
 
 class CliTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class CliTests(unittest.TestCase):
         result = run_cli("version")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("secureflow-gate", result.stdout)
-        self.assertIn("0.2.1", result.stdout)
+        self.assertIn("0.3.0", result.stdout)
 
     def test_explain(self) -> None:
         result = run_cli("explain", "--rule", "SF-INJ-001")

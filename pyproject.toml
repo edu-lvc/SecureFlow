@@ -4,17 +4,20 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "secureflow-gate"
-version = "0.2.1"
-description = "Evidence-based security gate for the SecureFlow Agent Skill"
+version = "0.3.0"
+description = "Evidence-driven security assessment for applications, firewalls, SIEM configuration and AI agents"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "SecureFlow contributors" }]
-keywords = ["security", "agent-skills", "aspnetcore", "csharp", "sast"]
+keywords = ["security", "agent-skills", "aspnetcore", "csharp", "sast", "pfsense", "wazuh", "mcp", "ai-agents", "evidence"]
 classifiers = [
   "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Environment :: Web Environment",
   "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
@@ -24,21 +27,33 @@ classifiers = [
 ]
 
 [project.scripts]
+secureflow = "secureflow_gate.cli:main"
 secureflow-gate = "secureflow_gate.cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "skill/secureflow/scripts" }
 packages = [
   "secureflow_gate",
+  "secureflow_gate.agents",
+  "secureflow_gate.assessment",
   "secureflow_gate.data",
   "secureflow_gate.data.incident",
   "secureflow_gate.detections",
   "secureflow_gate.firewall",
   "secureflow_gate.rulepacks",
   "secureflow_gate.schema",
+  "secureflow_gate.wazuh",
+  "secureflow_gate.web",
 ]
 
 [tool.setuptools.package-data]
-"secureflow_gate" = ["rulepacks/*.json", "schema/*.json", "data/*.json"]
+"secureflow_gate" = ["rulepacks/*.json", "schema/*.json", "data/*.json", "data/demo/**/*"]
 "secureflow_gate.data" = ["incident/*.md"]
-"secureflow_gate.firewall" = ["data/*.json"]
+"secureflow_gate.web" = ["static/*"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 200
+
+[tool.ruff.lint]
+select = ["E9", "F"]

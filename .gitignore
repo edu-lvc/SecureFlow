@@ -49,3 +49,10 @@ Thumbs.db
 # Local firewall exports and audit reports
 /test/
 /tests/config-pfsense.utp.local-20261016052206.xml
+
+# SecureFlow workspaces: assessment records can describe weaknesses in detail
+.secureflow/
+secureflow-demo/
+
+# Browser automation output
+.playwright-mcp/

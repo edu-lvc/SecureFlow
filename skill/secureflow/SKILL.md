@@ -4,7 +4,7 @@ description: Security workflow for AI coding agents. Use when designing, impleme
 license: MIT
 compatibility: Agent-agnostic Agent Skill. The workflow needs only file access and command execution. The optional gate requires Python 3.9+ and runs without third-party packages.
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
   standard: "Agent Skills specification"
 ---
 

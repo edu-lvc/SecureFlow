@@ -1,0 +1,29 @@
+{
+  "schema_version": "secureflow.claims/v1",
+  "claims": [
+    {
+      "control": "authorization",
+      "status": "PASS",
+      "evidence": [
+        {
+          "path": "Controllers/OrdersController.cs",
+          "line": 9,
+          "snippet": "[Authorize]",
+          "sha256": "7c1044e1a115109d4dd68d7f10a4c3639297a56a0198cae3221c20f41e5e0367"
+        }
+      ]
+    },
+    {
+      "control": "authentication",
+      "status": "PASS",
+      "evidence": [
+        {
+          "path": "Program.cs",
+          "line": 21,
+          "snippet": "app.UseAuthentication();",
+          "sha256": "676a8ca8b399f47cdc911ccba0a1bbb4108b1776839cad3b5222746bc9f74b1c"
+        }
+      ]
+    }
+  ]
+}

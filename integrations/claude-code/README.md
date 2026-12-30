@@ -14,6 +14,15 @@ workflow.
 - The optional `--build` gate adapter runs `dotnet build`. Enable it only in an environment
   where compiling the target repository is acceptable.
 
+## Install as a plugin
+
+```text
+/plugin install secureflow --marketplace edu-lvc/SecureFlow
+```
+
+The plugin contains the skill and no hooks. Its skill is named `/secureflow:secureflow`. Do not install
+the plugin and a copied skill together.
+
 ## Require approval for firewall edits
 
 `secureflow guard-firewall --print-settings` prints a hook that asks a person before a firewall
@@ -30,5 +39,5 @@ redacted, hash-chained log. Merge it into `.claude/settings.json` by hand, and a
 
 The recorder hook was tested as a process with documented payloads, not in a live Claude Code session.
 
-The installer and file layout are tested. Live Claude Code discovery and prompt invocation were
-not automated in this release candidate.
+The installer and file layout are tested automatically. Use of the skill was tried by hand in Claude Code
+2.1.358 with synthetic firewall and Wazuh files.

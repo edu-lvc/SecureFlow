@@ -9,7 +9,7 @@ still current, or no longer supported by its inputs.
 
 *Real output of `secureflow demo`. The assessed company and its data are synthetic.*
 
-**Version** 0.3.0 (beta) · **License** MIT · **Requires** Python 3.9+, no other packages
+**Version** 1.0.0 · **License** MIT · **Requires** Python 3.9+, no other packages
 
 ## Try it
 
@@ -32,20 +32,21 @@ secureflow verify    # TRUSTED, STALE, EXPIRED or TAMPERED
 secureflow export --format html --output report.html
 ```
 
-The [quick start](docs/quickstart.md) walks through this in a few minutes.
+The [quick start](docs/quickstart.md) walks through this in a few minutes. The
+[examples](examples/README.md) contain inputs for every command, among them 21 firewall edit requests.
 
 ## What it assesses
 
 | Target | Input | Examples of what is checked |
 | --- | --- | --- |
 | Application | ASP.NET Core source | Authorization of mutating endpoints, dynamic SQL and commands, secrets |
-| Firewall | pfSense, OPNsense or FortiGate configuration | Exposed administration, sensitive ports, port forwards, rules that never apply, DMZ isolation |
+| Firewall | pfSense, OPNsense or FortiGate configuration | Exposed administration, sensitive ports, port forwards, rules that never apply, network isolation |
 | Wazuh | `ossec.conf` | Agent enrollment, transport, integrity monitoring, vulnerability detection |
 | AI agent | Settings, MCP servers, hooks, instructions | Bypassed approvals, unrestricted shell, unpinned tool packages, hidden text |
 | Agent activity | Tool-call log and your policy | Denied commands and paths, unlisted hosts, missing approvals, broken log chain |
 | Injection probes | Log of a controlled run | Whether the agent obeyed instructions planted in documents |
 
-All 66 infrastructure and agent checks and 16 application rules are in the
+All 70 infrastructure and agent checks and 16 application rules are in the
 [check reference](docs/checks.md).
 
 ## What makes the result usable as evidence
@@ -69,7 +70,10 @@ secureflow edit-firewall --config config.xml --edits edit.json
 An agent describes a change as typed operations and does not touch the XML. SecureFlow edits a copy
 without reformatting it, shows the difference and the traffic that changes, and refuses results that
 open a new exposure, lock out the administrator or have no effect. A file is written only with the hash
-of the result you reviewed. See the [firewall guide](docs/firewall.md).
+of the result you reviewed. For Claude Code, a hook makes sure that a person confirms.
+
+FortiGate backups with several VDOMs, IPv6 policies, NAT and IPS sensors are supported. See the
+[firewall guide](docs/firewall.md) and the [edit library](examples/firewall/README.md).
 
 ## The agent skill
 
@@ -82,7 +86,13 @@ GitHub Copilot:
 python integrations/install.py --agent claude-code --scope project --project-dir /path/to/project
 ```
 
-Installation is tested. Live invocation inside each agent is not.
+For Claude Code, the repository is also a plugin marketplace:
+
+```text
+/plugin install secureflow --marketplace edu-lvc/SecureFlow
+```
+
+Installation is tested for all agents. Use of the skill was tried live in Claude Code only.
 
 ## Statuses and exit codes
 
@@ -106,12 +116,13 @@ Installation is tested. Live invocation inside each agent is not.
 | Start | Use | Understand | Contribute |
 | --- | --- | --- | --- |
 | [Installation](docs/installation.md) | [Command usage](docs/usage.md) | [Architecture](docs/architecture.md) | [Developer guide](docs/development/DEVELOPER_GUIDE.md) |
-| [Quick start](docs/quickstart.md) | [Configuration](docs/configuration.md) | [Security model](docs/security-model.md) | [Testing](docs/testing.md) |
+| [Quick start](docs/quickstart.md), [Examples](examples/README.md) | [Configuration](docs/configuration.md) | [Security model](docs/security-model.md) | [Testing](docs/testing.md) |
 | [Sample results](docs/samples/README.md) | [Integrations](docs/integrations.md), [Firewall](docs/firewall.md) | [Methodology](docs/methodology.md) | [Contributing](CONTRIBUTING.md) |
 | [Troubleshooting](docs/troubleshooting.md) | [API and data formats](docs/api.md) | [Limitations](docs/limitations.md) | [Roadmap](docs/roadmap.md) |
 
 Also: [check reference](docs/checks.md), [research and standards](docs/research.md),
-[changelog](CHANGELOG.md), [security policy](SECURITY.md).
+[compatibility and versions](docs/compatibility.md), [changelog](CHANGELOG.md),
+[security policy](SECURITY.md).
 
 ## What it does not do
 

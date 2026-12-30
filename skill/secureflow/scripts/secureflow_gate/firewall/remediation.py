@@ -20,6 +20,7 @@ _MANUAL = {
     "FW-RULE-007": "Decide whether the hidden rule should win, then move it with move_rule or delete it.",
     "FW-SEG-002": "Add a block rule from the DMZ to the internal network before the broad allow rule.",
     "FW-SEG-003": "Add a block rule from the guest network to the internal network before the broad allow rule.",
+    "FW-SEG-004": "Decide whether the segment needs the LAN. If not, add a block rule before the broad allow rule.",
     "FW-VPN-001": "Change the IPsec phase 1 mode together with the remote peer.",
 }
 

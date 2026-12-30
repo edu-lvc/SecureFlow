@@ -1,14 +1,15 @@
 # Known limitations
 
-SecureFlow is beta software. It is designed to make security work visible and repeatable,
+Version 1.0 has stable interfaces; it was not reviewed independently and has no published pilots. It is designed to make security work visible and repeatable,
 not to certify an application as secure. This page lists the boundaries that matter when you
 interpret a result.
 
 ## Verification status of integrations
 
-Tested with files and simulations only: Wazuh configuration, events and rules; the Claude Code hook;
-injection probes, whose demo agent is a script; edited pfSense, OPNsense and FortiGate files. None of these has been
-verified against a live system.
+Tested with files and simulations only: Wazuh configuration, events and rules; injection probes, whose
+demo agent is a script; the recorder hook; edited pfSense, OPNsense and FortiGate files. None of these has
+been verified against a live system. The denials of the approval hook were verified in Claude Code; its
+question dialog was not.
 
 ## Assessment and evidence
 
@@ -131,6 +132,11 @@ Known gaps include:
   configuration matches.
 - Rule order, aliases, interface groups and floating rules are evaluated. Schedules, users, remote
   lists, country objects, static routes, outbound NAT and 1:1 NAT are not.
+- FortiGate: each VDOM is evaluated alone, without links between VDOMs. Central SNAT, `firewall policy6`
+  edits and policy-based NGFW mode are not supported. The syntax of files with several VDOMs was taken from
+  the known backup format and not checked with a real backup.
+- A network that is not named DMZ or guest and reaches the LAN is reported for review, because its purpose
+  is not in the file.
 - A rule hidden by several earlier rules together, but by none of them alone, is not reported.
 - The edit checks compare selected flows, not every possible packet. Use `expect` for the flows that
   matter to you.
@@ -163,8 +169,9 @@ Known gaps include:
 
 - The installation paths follow each vendor's published Agent Skills documentation. The installer
   and resulting file layout are covered by automated tests.
-- **Live discovery and invocation inside OpenCode, Claude Code, OpenAI Codex, Cursor, and GitHub
-  Copilot were not automated for this release.** Agent versions change; verify that the skill is
+- **Live discovery and invocation inside OpenCode, OpenAI Codex, Cursor, and GitHub Copilot were not
+  tried.** In Claude Code 2.1.358 the skill was loaded for one of two plain requests; the description was
+  then corrected and three of three requests loaded it. That is a small sample with one model. Agent versions change; verify that the skill is
   listed by your installed version before relying on implicit invocation or permissions.
 - Agent-specific templates are optional and may need adjustment for your installed version.
 - The core skill assumes file read/write and command execution. An agent that cannot execute the
@@ -172,9 +179,8 @@ Known gaps include:
 
 ## Platform limits
 
-- Local validation was performed on Windows with Python 3.12 and 3.9. The CI workflow covers Windows
-  and Ubuntu with Python 3.9 and 3.12, but the hosted workflow was not executed during local
-  release preparation.
+- The hosted CI workflow runs on Windows and Ubuntu with Python 3.9 and 3.12, and on macOS with
+  Python 3.12.
 - Symlink installation depends on operating-system privileges and developer mode. Use `--copy`
   when symlinks are unavailable.
 - Paths are normalized to forward slashes in reports. Case sensitivity follows the host

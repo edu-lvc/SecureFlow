@@ -9,7 +9,9 @@ It works on files only. It never connects to a firewall, and importing a result 
 | --- | --- | --- | --- |
 | pfSense | `config.xml` from **Diagnostics > Backup & Restore** | Yes | Yes |
 | OPNsense | `config.xml` from **System > Configuration > Backups** | Rules of both the current and the older rule list | Yes, in the list that holds your rules |
-| FortiGate | FortiOS `.conf` backup with policies in one VDOM | IPv4 and IPv6 policies | IPv4 policies |
+| FortiGate | FortiOS `.conf` backup | IPv4 and IPv6 policies, one VDOM at a time | IPv4 and IPv6 policies, one VDOM at a time |
+
+Ready-made configurations and 21 edit requests are in [examples/firewall](../examples/firewall/README.md).
 
 The product is detected from the file. `--vendor` overrides the detection. The file contains
 secrets, also when SecureFlow does not show them: store it accordingly.
@@ -145,12 +147,11 @@ and OPNsense, first and last refer to the rules of the same interface.
 **Rule fields.** `action` (`pass`, `block`, `reject`), `interface`, `source`, `destination`,
 `protocol` (`any`, `tcp`, `udp`, `tcp/udp`, `icmp`, `esp`, `ah`, `gre`, `sctp`, `igmp`), `port`,
 `ip_version` (`ipv4`, `ipv6`, `both`), `direction`, `log`, `enabled`, `description`. FortiGate also
-needs `to_interface`. Several interfaces, separated by commas, make a floating rule on pfSense and
+needs `to_interface` and accepts `nat` and `ips_sensor`. Several interfaces, separated by commas, make a floating rule on pfSense and
 OPNsense.
 
 **Addresses.** `any`, an interface name (its network), `<interface>ip` (its address), `firewall`, an
-alias, an address or a network. `!` in front negates it. On FortiGate, SecureFlow uses a matching
-address or service object and creates one if there is none.
+alias, an address or a network. `!` in front negates it.
 
 **Port forward fields.** `interface`, `protocol`, `source`, `external_port`, `target`; optional
 `external`, `local_port`, `description`, `enabled`, `filter_rule` (default `true`: also create the
@@ -160,13 +161,36 @@ or deletion applies to both. OPNsense does not: the preview names the rule that 
 **Settings.** `webgui.protocol`, `webgui.port`, `ssh.enabled`, `ssh.port`, `ntp.servers`,
 `syslog.servers`, and for FortiGate `interface.management`.
 
+### FortiGate
+
+- **VDOMs.** Each VDOM is a firewall of its own. If a backup has several, choose one with `--vdom office`,
+  or in the request with `"vdom": "office"`. Without a choice, SecureFlow lists the names and stops. An
+  edit changes only that VDOM. Findings about administrators concern the whole unit and appear for each
+  VDOM.
+- **Objects.** SecureFlow uses a matching address or service object and creates one if there is none.
+- **IPv6.** Set `"ip_version": "ipv6"` in the rule. The version of an existing policy cannot be changed, and
+  negated IPv6 addresses are refused. Policies in the older `firewall policy6` section can be audited but
+  not edited; their identifiers start with `ipv6-`.
+- **NAT.** `"nat": true` translates the source to the address of the outgoing interface. A new policy to the
+  Internet without it gives a warning.
+- **Intrusion prevention.** `"ips_sensor": "protect_client"` activates an IPS sensor. SecureFlow does not
+  check whether the sensor exists on the unit or which signatures it contains.
+- **Unit access.** `interface.management` sets `allowaccess` of one `interface`.
+- **Policy-based NGFW mode** has other rules. Questions about traffic give `unknown`.
+
+```bash
+secureflow audit-firewall --config fortigate.conf --vdom office
+secureflow edit-firewall --config fortigate.conf --edits edit.json --output new.conf \
+  --confirm <hash> --commands changes.txt
+```
+
 ### Identifiers
 
 | Product | Rule id |
 | --- | --- |
 | pfSense | `tracker` |
 | OPNsense | `uuid`; a content hash for older rules without one |
-| FortiGate | Policy number |
+| FortiGate | Policy number; `ipv6-<number>` for `firewall policy6` |
 
 An id that starts with `rule-` or `nat-` is derived from the content and changes with it. Inside one
 request the old id keeps working. New identifiers are derived from the file and the request, so the
@@ -189,8 +213,8 @@ that need a decision, such as the address of your log collector, are listed inst
 
 - Static routes, policy routing, outbound NAT and 1:1 NAT are not evaluated.
 - Schedules, users, remote lists, dynamic names and country objects give `unknown`.
-- FortiGate: one VDOM per file. Files with `move` statements can be audited but their policies cannot
-  be reordered. IPv6 policies cannot be edited.
+- FortiGate: links between VDOMs are not followed. Files with `move` statements can be audited but their
+  policies cannot be reordered. Central SNAT and security profiles other than IPS are not evaluated.
 - pfSense separators are cosmetic and may shift when rules are added.
 - A rule that several earlier rules hide together, but none of them alone, is not reported.
 - The file can differ from the running configuration.

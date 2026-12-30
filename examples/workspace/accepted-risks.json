@@ -1,0 +1,12 @@
+{
+  "schema_version": "secureflow.policy/v1",
+  "suppressions": [
+    {
+      "rule_id": "FW-RULE-003",
+      "path": "config.xml",
+      "reason": "The integrator uses SSH until the VPN is ready",
+      "owner": "Network team",
+      "expires": "2027-12-31"
+    }
+  ]
+}

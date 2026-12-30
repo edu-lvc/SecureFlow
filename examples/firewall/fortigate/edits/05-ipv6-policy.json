@@ -1,0 +1,38 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "5c294693f95271eafc30dbbbe520fa4cbc6f600c7cd5a19693c3ca89395d6864",
+  "reason": "The internal network may reach the web server over IPv6.",
+  "operations": [
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "pass",
+        "interface": "internal",
+        "to_interface": "dmz",
+        "ip_version": "ipv6",
+        "source": "internal",
+        "destination": "2001:db8:61::20",
+        "protocol": "tcp",
+        "port": 443,
+        "log": true,
+        "description": "IPv6 web access"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "from": "2001:db8:60::15",
+      "to": "2001:db8:61::20",
+      "protocol": "tcp",
+      "port": 443,
+      "expect": "pass"
+    },
+    {
+      "from": "2001:db8:60::15",
+      "to": "2001:db8:61::20",
+      "protocol": "tcp",
+      "port": 22,
+      "expect": "block"
+    }
+  ]
+}

@@ -1,18 +1,35 @@
 ---
 name: secureflow
-description: Security workflow for AI coding agents. Use when designing, implementing, reviewing, testing, or shipping software that handles input, identities, permissions, secrets, database queries, or OS commands. Guides threat modeling, secure coding, security review, deterministic gate verification, and evidence-based reporting.
+description: "Security workflow with verifiable evidence. ALWAYS use it before you read, review or change a firewall configuration (pfSense or OPNsense config.xml, FortiGate or FortiOS .conf): finding problems, answering whether traffic is allowed, opening or closing a port, isolating a DMZ, guest or IoT network, publishing a service, fixing a rule that does not work, restricting administration. Reading the file alone misses rule order and hidden rules. Also use it to design, implement or review code that handles input, identities, permissions, secrets, SQL or OS commands; to audit a Wazuh ossec.conf; to audit AI agent settings, MCP servers, hooks and tool-call logs or test prompt-injection resilience; for threat models, security reviews and release gates; and to assess a project with results that can be verified later. Not for scanning live systems or exploiting them."
 license: MIT
 compatibility: Agent-agnostic Agent Skill. The workflow needs only file access and command execution. The optional gate requires Python 3.9+ and runs without third-party packages.
 metadata:
-  version: "0.3.0"
+  version: "1.0.0"
   standard: "Agent Skills specification"
 ---
 
 # SecureFlow
 
-SecureFlow makes secure development the default behavior of an AI coding agent. It is a
-prevention-first workflow, not a vulnerability scanner. Use it before code is written, while
-code is written, and before security work is declared complete.
+SecureFlow makes an AI agent work with evidence: it finds out what is true, changes as little as
+possible, and says what it could not verify.
+
+## Choose the task
+
+| The user wants to | Read | Start with |
+| --- | --- | --- |
+| Change, question or audit a firewall file | `references/firewall.md`, then `references/firewall-recipes.md` | `show-firewall`, `test-firewall` |
+| Write or change security-relevant code | The workflow below | Phase 0 |
+| Review code, or prepare a release | The workflow below | Phase 4, then `scan` |
+| Assess a whole project, or prove an earlier result | `references/assessment.md` | `init`, `assess`, `verify` |
+| Check an AI agent, MCP servers or a tool-call log | `references/assessment.md` | `audit-agent`, `audit-trace` |
+| Check a Wazuh configuration | `references/assessment.md` | `audit-wazuh` |
+| Respond to an incident | `references/incident-response.md` | `init-incident` |
+
+Commands are written as `secureflow <command>`. If that command is not installed, run
+`python <folder of this skill>/scripts/secureflow-gate.py <command>`. Everything runs offline.
+
+For a firewall task, skip the phases below. **Never edit a firewall file by hand**: write an edit
+request, show the preview, and wait for approval.
 
 ## Core rules
 
@@ -44,6 +61,7 @@ Use SecureFlow when the task involves any of the following:
 - SQL, ORM queries, stored procedures, shell commands, process execution, or file paths.
 - Configuration, connection strings, API keys, certificates, or environment variables.
 - Firewall configuration exports, NAT rules, VPN settings, or network segmentation.
+- Settings, tool servers, hooks or logs of an AI agent, and Wazuh configuration.
 - Security logging, detection rules, incident response, or SIEM rule stubs.
 - A security review, threat model, security test plan, release gate, or security report.
 - A request to "make this secure", "check for vulnerabilities", or "review security".
@@ -229,6 +247,7 @@ Load only what the task needs:
 - `references/gate.md` — gate architecture, rules, policy, claims, and report schema.
 - `references/assessment.md` — workspaces, evidence verification, and agent and Wazuh audits.
 - `references/firewall.md` — auditing, questioning and safely editing firewall configurations.
+- `references/firewall-recipes.md` — complete edit requests for common firewall tasks.
 - `references/detection-engineering.md` — MITRE mapping, Sigma generation, and coverage ledger.
 - `references/incident-response.md` — incident response templates and workflow.
 - `references/agent-compatibility.md` — supported agents and installation differences.

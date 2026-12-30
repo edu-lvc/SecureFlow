@@ -230,6 +230,22 @@ class AnalyzerAccuracyTests(ModelCase):
         self.assertIn("FW-SEG-002", self.rule_ids(self.pfsense(allow + block)))
         self.assertNotIn("FW-SEG-002", self.rule_ids(self.pfsense(block + allow)))
 
+    def test_other_segments_that_reach_the_lan_are_not_a_silent_pass(self) -> None:
+        iot = ("<opt2><enable/><if>em3</if><descr>IOT</descr><ipaddr>10.0.30.1</ipaddr><subnet>24</subnet></opt2>")
+        allow = rule(interface="opt2", source="<network>opt2</network>")
+        block = rule("block", "opt2", "<network>opt2</network>", "<network>lan</network>")
+
+        def segmentation(rules):
+            return next(o for c, o in analyze_firewall(self.pfsense(rules, interfaces=iot)) if c == "segmentation")
+
+        reachable = segmentation(allow + block)
+        self.assertEqual("UNVERIFIED", reachable.status.value)
+        self.assertEqual(["FW-SEG-004"], [f.rule_id for f in reachable.findings])
+        self.assertIn("opt2", reachable.findings[0].message)
+        isolated = segmentation(block + allow)
+        self.assertEqual([], isolated.findings)
+        self.assertIn("segment-isolation", [c.id for c in isolated.checks])
+
     def test_block_shadowed_by_allow_fails(self) -> None:
         model = self.pfsense(rule() + tcp("block", port="25"))
         found = [f for f in self.findings(model) if f.rule_id == "FW-RULE-007"]

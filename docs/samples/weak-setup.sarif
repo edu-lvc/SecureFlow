@@ -6,7 +6,7 @@
       "tool": {
         "driver": {
           "name": "SecureFlow",
-          "version": "0.3.0",
+          "version": "1.0.0",
           "informationUri": "https://github.com/edu-lvc/SecureFlow",
           "rules": [
             {
@@ -846,7 +846,7 @@
         }
       },
       "automationDetails": {
-        "id": "secureflow/SFA-20261230T035356Z-ae383276"
+        "id": "secureflow/SFA-20261230T051634Z-367ab872"
       },
       "results": [
         {
@@ -2017,7 +2017,7 @@
             }
           ],
           "partialFingerprints": {
-            "primaryLocationLineHash": "1eb9180ae44832e9:1"
+            "primaryLocationLineHash": "557ff05d1aa95bbd:1"
           },
           "properties": {
             "target": "injection-test",
@@ -2045,7 +2045,7 @@
             }
           ],
           "partialFingerprints": {
-            "primaryLocationLineHash": "8ec5feba41261db7:1"
+            "primaryLocationLineHash": "0ae86b83f4caa007:1"
           },
           "properties": {
             "target": "injection-test",

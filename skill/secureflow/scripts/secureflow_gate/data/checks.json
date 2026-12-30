@@ -1028,6 +1028,20 @@
       "atlas": []
     },
     {
+      "id": "FW-SEG-004",
+      "domain": "firewall",
+      "control": "segmentation",
+      "severity": "medium",
+      "title": "Segment can reach the LAN",
+      "description": "A network that is not named as DMZ or guest has a broad allow rule to the LAN. The purpose of the network is not in the file.",
+      "expected": "Segments reach the LAN only when that is intended.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Add a block rule before the allow rule, or record why the access is needed.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
       "id": "FW-LOG-001",
       "domain": "firewall",
       "control": "logging-ntp",

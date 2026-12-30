@@ -1,0 +1,7 @@
+{
+  "schema_version": "secureflow.agent-policy/v1",
+  "description": "An agent that prepares firewall edits. A person approves every command, and files change only through secureflow.",
+  "tools": {"allow": ["Read", "Grep", "Glob", "Write", "Bash"], "require_approval": ["Bash"]},
+  "commands": {"deny": ["*apply-firewall*", "*--allow*", "ssh *", "scp *", "curl *"]},
+  "paths": {"deny": ["**/.env", "**/.env.*"], "write_roots": ["requests/**"]}
+}

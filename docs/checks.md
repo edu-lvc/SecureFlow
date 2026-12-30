@@ -89,6 +89,7 @@ check. `secureflow explain --rule <ID>` does the same for an application rule.
 | `FW-SEG-001` | medium | No DMZ or VLAN segmentation | Public or untrusted systems have their own segment. |  |
 | `FW-SEG-002` | high | DMZ can reach the LAN | A DMZ cannot open connections to the internal network. |  |
 | `FW-SEG-003` | medium | Guest/WiFi network can reach internal networks | Guest traffic to LAN is blocked first. |  |
+| `FW-SEG-004` | medium | Segment can reach the LAN | Segments reach the LAN only when that is intended. |  |
 | `FW-LOG-001` | medium | No remote syslog server configured | Logs are sent to a collector. | CWE-778 |
 | `FW-LOG-002` | medium | Syslog configuration not found | A syslog section with a remote server. | CWE-778 |
 | `FW-LOG-003` | medium | NTP servers not configured | At least one time server. |  |

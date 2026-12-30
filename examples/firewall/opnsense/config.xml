@@ -1,0 +1,85 @@
+<?xml version="1.0"?>
+<!-- Synthetic OPNsense configuration for the SecureFlow examples. Not a real firewall. -->
+<opnsense>
+  <system>
+    <hostname>branch-fw</hostname>
+    <domain>branch.example</domain>
+    <timeservers>0.opnsense.pool.ntp.org</timeservers>
+    <webgui>
+      <protocol>https</protocol>
+    </webgui>
+  </system>
+  <interfaces>
+    <wan>
+      <enable>1</enable>
+      <if>vtnet0</if>
+      <descr>WAN</descr>
+      <ipaddr>dhcp</ipaddr>
+    </wan>
+    <lan>
+      <enable>1</enable>
+      <if>vtnet1</if>
+      <descr>LAN</descr>
+      <ipaddr>10.40.0.1</ipaddr>
+      <subnet>24</subnet>
+    </lan>
+    <opt1>
+      <enable>1</enable>
+      <if>vtnet2</if>
+      <descr>IOT</descr>
+      <ipaddr>10.40.50.1</ipaddr>
+      <subnet>24</subnet>
+    </opt1>
+  </interfaces>
+  <OPNsense>
+    <Firewall>
+      <Alias version="1.0.1">
+        <aliases>
+          <alias uuid="1a000000-0000-4000-8000-000000000001">
+            <enabled>1</enabled>
+            <name>CAMERAS</name>
+            <type>host</type>
+            <content>10.40.50.20
+10.40.50.21</content>
+            <description>IP cameras</description>
+          </alias>
+        </aliases>
+      </Alias>
+      <Filter version="1.0.4">
+        <rules>
+          <rule uuid="2b000000-0000-4000-8000-000000000001">
+            <enabled>1</enabled>
+            <sequence>100</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>opt1</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>opt1</source_net>
+            <destination_net>any</destination_net>
+            <log>0</log>
+            <description>IoT to anywhere</description>
+          </rule>
+          <rule uuid="2b000000-0000-4000-8000-000000000002">
+            <enabled>1</enabled>
+            <sequence>200</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>lan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>lan</source_net>
+            <destination_net>any</destination_net>
+            <log>0</log>
+            <description>LAN to anywhere</description>
+          </rule>
+        </rules>
+      </Filter>
+    </Firewall>
+    <Syslog version="1.0.2">
+      <destinations/>
+    </Syslog>
+  </OPNsense>
+</opnsense>

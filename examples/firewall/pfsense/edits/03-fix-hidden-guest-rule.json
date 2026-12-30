@@ -1,0 +1,52 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "fbcf06e7646aa1ccb03dd714d3a88d65091276761b98c4e3d47662a0dcab7195",
+  "reason": "The block rule for guests is below the rule that allows everything, so it never applies.",
+  "operations": [
+    {
+      "op": "move_rule",
+      "id": "1700000104",
+      "position": {
+        "before": "1700000103"
+      }
+    },
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "block",
+        "interface": "opt2",
+        "source": "opt2",
+        "destination": "opt1",
+        "protocol": "any",
+        "log": true,
+        "description": "Guests must not reach the DMZ"
+      },
+      "position": {
+        "before": "1700000103"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "from": "opt2",
+      "to": "lan",
+      "protocol": "tcp",
+      "port": 445,
+      "expect": "block"
+    },
+    {
+      "from": "opt2",
+      "to": "opt1",
+      "protocol": "tcp",
+      "port": 22,
+      "expect": "block"
+    },
+    {
+      "from": "opt2",
+      "to": "internet",
+      "protocol": "tcp",
+      "port": 443,
+      "expect": "pass"
+    }
+  ]
+}

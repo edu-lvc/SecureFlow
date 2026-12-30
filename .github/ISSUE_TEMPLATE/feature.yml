@@ -1,0 +1,16 @@
+name: Proposal
+description: A new check, firewall vendor, target or integration
+labels: [enhancement]
+body:
+  - type: textarea
+    id: decision
+    attributes:
+      label: Which security decision would this support?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposal, with a link to the vendor documentation if there is one
+    validations:
+      required: true

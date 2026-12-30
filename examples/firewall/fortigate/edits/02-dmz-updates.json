@@ -1,0 +1,45 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "5c294693f95271eafc30dbbbe520fa4cbc6f600c7cd5a19693c3ca89395d6864",
+  "reason": "The DMZ may download updates over HTTPS, with source NAT.",
+  "operations": [
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "pass",
+        "interface": "dmz",
+        "to_interface": "wan1",
+        "source": "dmz",
+        "destination": "any",
+        "protocol": "tcp",
+        "port": 443,
+        "nat": true,
+        "log": true,
+        "description": "DMZ updates"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "from": "dmz",
+      "to": "internet",
+      "protocol": "tcp",
+      "port": 443,
+      "expect": "pass"
+    },
+    {
+      "from": "dmz",
+      "to": "internet",
+      "protocol": "tcp",
+      "port": 25,
+      "expect": "block"
+    },
+    {
+      "from": "dmz",
+      "to": "internal",
+      "protocol": "tcp",
+      "port": 443,
+      "expect": "block"
+    }
+  ]
+}

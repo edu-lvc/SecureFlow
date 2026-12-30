@@ -1,0 +1,45 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "c0d90540404bcc6d6aabac62849b9ac4e099ef666f26f7edcdbb014d5dc45c1b",
+  "reason": "Publish an internal HTTPS service to one partner on port 8443.",
+  "operations": [
+    {
+      "op": "add_alias",
+      "name": "PARTNER",
+      "type": "host",
+      "values": [
+        "198.51.100.20"
+      ],
+      "description": "Partner gateway"
+    },
+    {
+      "op": "add_forward",
+      "forward": {
+        "interface": "wan",
+        "protocol": "tcp",
+        "source": "PARTNER",
+        "external_port": 8443,
+        "target": "10.40.0.30",
+        "local_port": 443,
+        "description": "Partner portal"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "from": "198.51.100.20",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 8443,
+      "interface": "wan",
+      "expect": "pass"
+    },
+    {
+      "from": "internet",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 8443,
+      "expect": "block"
+    }
+  ]
+}

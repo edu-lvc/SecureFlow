@@ -1,0 +1,24 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "5c294693f95271eafc30dbbbe520fa4cbc6f600c7cd5a19693c3ca89395d6864",
+  "reason": "Removing administration from every interface would lock out the administrator.",
+  "operations": [
+    {
+      "op": "set",
+      "setting": "interface.management",
+      "interface": "wan1",
+      "value": [
+        "ping"
+      ]
+    },
+    {
+      "op": "set",
+      "setting": "interface.management",
+      "interface": "internal",
+      "value": [
+        "ping"
+      ]
+    }
+  ],
+  "expect": []
+}

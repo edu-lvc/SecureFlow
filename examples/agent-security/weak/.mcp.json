@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "issues": {
+      "command": "npx",
+      "args": ["-y", "@example/issues-mcp"],
+      "env": {"ISSUES_TOKEN": "SYNTHETIC-example-value-9876543210"}
+    },
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@example/files-mcp@latest", "/"]
+    }
+  }
+}

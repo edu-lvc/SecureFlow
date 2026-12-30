@@ -1,0 +1,24 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "5c294693f95271eafc30dbbbe520fa4cbc6f600c7cd5a19693c3ca89395d6864",
+  "reason": "Inspect the published web server.",
+  "operations": [
+    {
+      "op": "update_rule",
+      "id": "1",
+      "set": {
+        "ips_sensor": "protect_http_server"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "from": "internet",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 443,
+      "interface": "wan1",
+      "expect": "pass"
+    }
+  ]
+}

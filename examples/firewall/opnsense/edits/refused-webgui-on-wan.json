@@ -1,0 +1,21 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "c0d90540404bcc6d6aabac62849b9ac4e099ef666f26f7edcdbb014d5dc45c1b",
+  "reason": "Opening the WebGUI to the Internet is refused.",
+  "operations": [
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "pass",
+        "interface": "wan",
+        "source": "any",
+        "destination": "wanip",
+        "protocol": "tcp",
+        "port": 443,
+        "log": true,
+        "description": "Remote administration"
+      }
+    }
+  ],
+  "expect": []
+}

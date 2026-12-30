@@ -688,7 +688,8 @@ def _analyze_segmentation(model: Firewall) -> ControlOutcome:
                     )
                 )
 
-    for guest in _named("wifi", "wi-fi", "guest", "hotspot"):
+    guests = _named("wifi", "wi-fi", "guest", "hotspot")
+    for guest in guests:
         for lan in lans:
             allow, block = segment_access(model, guest, lan)
             if allow is not None:
@@ -714,6 +715,39 @@ def _analyze_segmentation(model: Firewall) -> ControlOutcome:
                         status=Status.PASS,
                         detail="Interface %s cannot reach the whole %s network: %s (rules for specific hosts may still exist)."
                         % (guest.name, lan.name, "rule %s blocks it" % block.id if block else "the default deny applies"),
+                        evidence=[config.evidence(block.node if block else filter_node)],
+                    )
+                )
+
+    # The purpose of the other segments is not in the file, so reachability is a question, not a pass.
+    named = {item.name for item in _named("dmz") + guests}
+    for segment in segments:
+        if segment.name in named:
+            continue
+        for lan in lans:
+            allow, block = segment_access(model, segment, lan)
+            if allow is not None:
+                _add_finding(
+                    state,
+                    "FW-SEG-004",
+                    "segmentation",
+                    "Segment can reach the LAN",
+                    "medium",
+                    Status.UNVERIFIED,
+                    "Rule %s (%s) lets segment %s (%s) reach the %s network. The file does not say whether this is intended."
+                    % (allow.id, allow.description or "no description", segment.name, segment.label or "no name", lan.name),
+                    "If the segment must be isolated, add a block rule from %s to the %s network before the broad "
+                    "allow rule." % (segment.name, lan.name),
+                    config.evidence(allow.node),
+                )
+            else:
+                state.checks.append(
+                    Check(
+                        id="segment-isolation",
+                        title="Segment isolation",
+                        status=Status.PASS,
+                        detail="Segment %s cannot reach the whole %s network: %s (rules for specific hosts may still exist)."
+                        % (segment.name, lan.name, "rule %s blocks it" % block.id if block else "the default deny applies"),
                         evidence=[config.evidence(block.node if block else filter_node)],
                     )
                 )

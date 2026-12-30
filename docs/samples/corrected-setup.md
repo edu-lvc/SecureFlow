@@ -4,15 +4,15 @@
 
 | Field | Value |
 | --- | --- |
-| Assessment | SFA-20261230T035358Z-50764e48 |
-| Date | 2026-12-30T03:53:58+00:00 |
-| Evidence valid until | 2027-01-29T03:53:58+00:00 |
+| Assessment | SFA-20261230T051635Z-f39c9d62 |
+| Date | 2026-12-30T05:16:35+00:00 |
+| Evidence valid until | 2027-01-29T05:16:35+00:00 |
 | Owner | Demo security team |
 | Scope | Order API, perimeter firewall, SIEM manager and coding agent of a fictional company. All data is synthetic. |
 | Failed findings | 0 |
 | Items to review | 0 |
 | Accepted by policy | 0 |
-| Tool | secureflow 0.3.0 |
+| Tool | secureflow 1.0.0 |
 
 ## Method
 
@@ -67,7 +67,7 @@ No findings.
 - Claims are validated against current file lines. A claim never changes a gate status.
 - The optional dotnet build adapter compiles the project and may execute build targets. It is not a sandbox.
 - Static analysis of a configuration file. The auditor does not connect to a live firewall or execute remote commands.
-- pfSense, OPNsense and FortiGate (one VDOM) configurations are supported. Settings outside the documented checks are not read.
+- pfSense, OPNsense and FortiGate (one VDOM per report) configurations are supported. Settings outside the documented checks are not read.
 - Rules are followed in the documented evaluation order. Schedules, users, remote lists, geography objects and dynamic names cannot be evaluated and leave the affected answer open.
 - Routing is inferred from interface networks. Static routes, policy routing, outbound NAT and 1:1 NAT are not evaluated.
 - VPN cryptographic details are not parsed beyond phase-1 mode and OpenVPN topology.
@@ -90,6 +90,6 @@ No findings.
 
 ## Integrity
 
-- Result SHA-256: `7cd7f3c619819747e8b47e4beb9be6f68e295e6d35254f5e6f35e7b1e4564ebb`
+- Result SHA-256: `f50b68ca4f11def728f7e0848e93908d712bbb11067a9800fbc027c4b273f2a9`
 - Hashed inputs: 20
-- Check this record with `secureflow verify --id SFA-20261230T035358Z-50764e48`.
+- Check this record with `secureflow verify --id SFA-20261230T051635Z-f39c9d62`.

@@ -110,8 +110,9 @@ cp integrations/copilot/secureflow.instructions.md /path/to/project/.github/inst
 cp integrations/copilot/secureflow.prompt.md /path/to/project/.github/prompts/
 ```
 
-Claude Code needs no additional file; read `integrations/claude-code/README.md` only if your
-organization restricts command execution.
+Claude Code needs no additional file. As an alternative to the installer, it can install the skill as a
+plugin with `/plugin install secureflow --marketplace edu-lvc/SecureFlow`. The plugin contains only the
+skill; add the [approval hook](firewall.md#require-a-person-the-claude-code-hook) yourself. You can read `integrations/claude-code/README.md` if your organization restricts command execution.
 
 ## 4. Run the gate
 
@@ -153,7 +154,7 @@ python /path/to/project/.opencode/skills/secureflow/scripts/secureflow-gate.py v
 
 The installation paths above follow the vendors' published Agent Skills documentation, and the
 installer destinations are covered by automated tests. Live discovery and invocation inside
-each agent application were not automated for this release candidate. Verify that the skill is
+each agent application are not automated; Claude Code was tried by hand. Verify that the skill is
 listed by your installed agent version before relying on implicit invocation.
 
 ## Uninstallation

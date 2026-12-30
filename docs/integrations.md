@@ -2,16 +2,20 @@
 
 | Integration | Direction | Tested with | Not verified |
 | --- | --- | --- | --- |
-| Claude Code hook | Agent to SecureFlow | Real hook process with documented payloads | A live Claude Code session |
+| Claude Code recorder hook | Agent to SecureFlow | Real hook process with documented payloads | A live Claude Code session |
+| Claude Code approval hook | Agent to SecureFlow | Hook process, and denials in a live 2.1.358 session | The question dialog |
+| Claude Code plugin | Skill to agent | `claude plugin validate`, and live requests with `--plugin-dir` | Installation from the marketplace |
 | Wazuh configuration | Wazuh to SecureFlow | Synthetic `ossec.conf` files | A configuration from a running manager |
 | Wazuh events and rules | SecureFlow to Wazuh | Structure, levels and ids of the generated files | Loading in a manager |
 | pfSense | File to SecureFlow and back | Synthetic exports; optional local tests with a private real export | Importing an edited file into a device |
 | OPNsense | File to SecureFlow and back | Synthetic files; generated elements compared with the OPNsense model definitions | A real export; importing an edited file |
 | FortiGate | File to SecureFlow and back | Synthetic files; parser also tried with Batfish samples | A real backup; importing a file or running the commands |
 | Code scanning | SecureFlow to GitHub | Properties GitHub documents as required | An upload |
-| CI | | Exit codes and wheel, run locally | The hosted workflow |
+| CI | | The hosted workflow of this repository | The templates in `examples/ci` |
 
 ## CI
+
+Complete workflows for GitHub and GitLab are in [examples/ci](../examples/ci/README.md).
 
 Use the exit code of `assess`. Store the record as a build artifact.
 

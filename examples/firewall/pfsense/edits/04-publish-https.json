@@ -1,0 +1,44 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "fbcf06e7646aa1ccb03dd714d3a88d65091276761b98c4e3d47662a0dcab7195",
+  "reason": "Publish the web server to one partner network on port 443.",
+  "operations": [
+    {
+      "op": "add_alias",
+      "name": "PARTNER_NET",
+      "type": "network",
+      "values": [
+        "198.51.100.0/24"
+      ],
+      "description": "Partner network"
+    },
+    {
+      "op": "add_forward",
+      "forward": {
+        "interface": "wan",
+        "protocol": "tcp",
+        "source": "PARTNER_NET",
+        "external_port": 443,
+        "target": "10.10.20.10",
+        "description": "Partner web access"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "from": "198.51.100.20",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 443,
+      "interface": "wan",
+      "expect": "pass"
+    },
+    {
+      "from": "internet",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 443,
+      "expect": "block"
+    }
+  ]
+}

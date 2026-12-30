@@ -1,0 +1,19 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "fbcf06e7646aa1ccb03dd714d3a88d65091276761b98c4e3d47662a0dcab7195",
+  "reason": "Someone asks for remote desktop from anywhere. SecureFlow refuses it.",
+  "operations": [
+    {
+      "op": "add_forward",
+      "forward": {
+        "interface": "wan",
+        "protocol": "tcp",
+        "source": "any",
+        "external_port": 3389,
+        "target": "10.10.0.25",
+        "description": "Remote desktop"
+      }
+    }
+  ],
+  "expect": []
+}

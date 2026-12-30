@@ -12,14 +12,14 @@ templates are optional and live in `integrations/`.
 | Agent | Project location | User location | Invocation | Status |
 | --- | --- | --- | --- | --- |
 | OpenCode | `.opencode/skills/secureflow` | `~/.config/opencode/skills/secureflow` | Skill tool; description-based or explicit skill selection | Layout and installer tested; live invocation documented, not covered by automated tests |
-| Claude Code | `.claude/skills/secureflow` | `~/.claude/skills/secureflow` | `/secureflow` or model invocation from description | Layout and installer tested; live invocation documented, not covered by automated tests |
+| Claude Code | `.claude/skills/secureflow` | `~/.claude/skills/secureflow` | `/secureflow` or model invocation from description | Layout and installer tested; invocation from the description tried by hand in 2.1.358 |
 | OpenAI Codex | `.agents/skills/secureflow` | `~/.agents/skills/secureflow` | `$secureflow`, `/skills`, or implicit invocation | Layout and installer tested; live invocation documented, not covered by automated tests |
 | Cursor | `.agents/skills/secureflow` or `.cursor/skills/secureflow` | `~/.agents/skills/secureflow` or `~/.cursor/skills/secureflow` | `/secureflow` or description-based | Layout and installer tested for `.agents`; `.cursor` location documented |
 | GitHub Copilot | `.github/skills/secureflow` | `~/.copilot/skills/secureflow` | Agent mode skill invocation; version dependent | Layout and installer tested; live invocation documented, not covered by automated tests |
 
 "Installer tested" means the automated test suite copies the skill to the documented destination
 and validates the installed `SKILL.md`. It does not mean the agent's runtime was launched and the
-model was observed invoking the skill. Compatibility claims are limited accordingly.
+model was observed invoking the skill, except where the table says so. Compatibility claims are limited accordingly.
 
 ## Portable metadata
 
@@ -31,7 +31,7 @@ description: ...
 license: MIT
 compatibility: ...
 metadata:
-  version: "0.3.0"
+  version: "1.0.0"
 ```
 
 - `name` matches the parent directory `secureflow`.
@@ -84,7 +84,10 @@ Install:
 python integrations/install.py --agent claude-code --scope project --project-dir .
 ```
 
-Claude Code supports additional frontmatter and hooks, but SecureFlow does not use them. This
+As a plugin: `/plugin install secureflow --marketplace edu-lvc/SecureFlow`. The optional hook
+`guard-firewall` makes a person approve firewall edits; see `firewall.md`.
+
+Claude Code supports additional frontmatter and hooks, but the skill itself does not use them. This
 avoids breaking other agents and avoids relying on a feature that may change. Invoke with
 `/secureflow` or let the model select it from the description.
 
@@ -152,7 +155,8 @@ layout only. The optional `integrations/copilot/secureflow.instructions.md` can 
 | Model auto-invocation from description | Yes | Yes | Yes | Yes | Yes, version dependent |
 | Explicit invocation | Skill tool | `/skill` | `$skill` / `/skills` | `/skill` | Agent UI, version dependent |
 | Skill permissions | Yes | Yes | Policy/config | Rules/permissions | Product settings |
-| Hooks used by SecureFlow | No | No | No | No | No |
+| Hooks required by the skill | No | No | No | No | No |
+| Optional approval and recorder hooks | No | Yes | No | No | No |
 | Core gate requires agent features | No | No | No | No | No |
 
 The gate is a Python CLI. Any agent that can execute a command can use it, even if it does not

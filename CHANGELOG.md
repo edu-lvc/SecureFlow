@@ -4,9 +4,11 @@ All notable changes to SecureFlow are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic
 versioning.
 
-## [0.3.0] - Unreleased
+## [1.0.0] - Unreleased
 
-SecureFlow becomes an assessment platform. Existing commands and report formats keep working.
+SecureFlow becomes an assessment platform with stable interfaces. Existing commands and report formats
+keep working. Read [how to upgrade from 0.2.1](docs/compatibility.md#upgrade-from-021): some of its
+firewall results were wrong.
 
 ### Added
 
@@ -26,13 +28,23 @@ SecureFlow becomes an assessment platform. Existing commands and report formats 
   `plan-firewall --edits` writes such a request from the audit findings.
 - `guard-firewall`: a Claude Code hook that makes a person approve firewall edits, shows its own preview
   and denies direct changes to configuration files.
-- Firewall checks FW-ADMIN-004, FW-ADMIN-005, FW-RULE-005 to FW-RULE-007 and FW-NAT-003.
+- FortiGate: backups with several VDOMs (`--vdom`), IPv6 policies, NAT, IPS sensors, administrators and
+  weak cryptography.
+- Firewall checks FW-ADMIN-004 to FW-ADMIN-007, FW-RULE-005 to FW-RULE-008, FW-NAT-003 and FW-SEG-004.
+- `examples/`: configurations, 21 firewall edit requests, agent policies and logs, Wazuh files, a
+  workspace and CI templates. The test suite runs every documented command.
+- Skill: task table, firewall recipes, and a description that covers firewalls, Wazuh and agents. The
+  repository is a Claude Code plugin marketplace.
+- [Compatibility policy](docs/compatibility.md) for commands and file formats.
 
 ### Fixed
 
 - **False passes in the firewall audit.** Port ranges, port aliases, floating rules, negated sources
   and rules without a port are now evaluated. Results of 0.2.1 for such rules are not reliable.
 - A second WAN interface is treated as exposed to the Internet, not only the one named `wan`.
+- Networks that are neither named DMZ nor guest, such as an IoT segment, were not evaluated, and
+  segmentation passed although they could reach the LAN. They are now reported for review.
+- The GitHub Actions template worked only inside this repository.
 - DMZ and guest isolation follow the rule order. A block after a broad allow no longer passes.
 - `apply-firewall` changes only the affected elements instead of rewriting the complete file.
 - Disabled port forwards are no longer reported.

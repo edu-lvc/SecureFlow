@@ -222,14 +222,9 @@ def apply_changes(
                 {**change.to_dict(), "status": "manual", "reason": "Needs a site-specific value; not applied."}
             )
             continue
-        if element is None and change.action != "append":
-            applied.append(
-                {
-                    **change.to_dict(),
-                    "status": "skipped",
-                    "reason": "Target element not found.",
-                }
-            )
+        if element is None:
+            reason = "Parent not found." if change.action == "append" else "Target element not found."
+            applied.append({**change.to_dict(), "status": "skipped", "reason": reason})
             continue
 
         if change.action == "set_text":
@@ -238,10 +233,6 @@ def apply_changes(
             if element.find("disabled") is None:
                 source.set_child(element, "disabled", "")
         elif change.action == "append":
-            parent = element
-            if parent is None:
-                applied.append({**change.to_dict(), "status": "skipped", "reason": "Parent not found."})
-                continue
             if re.search(r"<!DOCTYPE|<!ENTITY", change.value, re.IGNORECASE):
                 applied.append({**change.to_dict(), "status": "skipped", "reason": "Entity declarations are not accepted."})
                 continue
@@ -250,7 +241,7 @@ def apply_changes(
             except ET.ParseError as exc:
                 applied.append({**change.to_dict(), "status": "skipped", "reason": "Invalid XML value: %s" % exc})
                 continue
-            source.append_text(parent, change.value.strip())
+            source.append_text(element, change.value.strip())
         elif change.action == "remove":
             if element is root:
                 applied.append({**change.to_dict(), "status": "skipped", "reason": "Cannot determine parent."})

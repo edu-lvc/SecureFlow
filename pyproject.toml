@@ -57,3 +57,7 @@ line-length = 200
 
 [tool.ruff.lint]
 select = ["E9", "F"]
+
+[tool.mypy]
+files = ["skill/secureflow/scripts/secureflow_gate"]
+python_version = "3.10"

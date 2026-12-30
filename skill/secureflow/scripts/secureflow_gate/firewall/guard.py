@@ -17,7 +17,7 @@ import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 from .edit import EditResult, prepare_edit
 from .registry import detect_vendor
@@ -275,7 +275,7 @@ def hook_output(verdict: Verdict) -> str:
     }})
 
 
-def hook_settings(command: Tuple[str, ...]) -> Dict[str, Any]:
+def hook_settings(command: Sequence[str]) -> Dict[str, Any]:
     """Settings for Claude Code. The command runs without a shell, so paths need no quoting."""
     handler = {"type": "command", "command": command[0], "args": [*command[1:], "guard-firewall"], "timeout": 120, "onFailure": "block"}
     return {"hooks": {"PreToolUse": [{"matcher": MATCHER, "hooks": [handler]}]}}

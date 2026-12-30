@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 from xml.sax.saxutils import escape
 
 from .model import FirewallError
@@ -61,7 +61,7 @@ class XmlSource:
     def __init__(self, text: str, root: ET.Element) -> None:
         self.text = text
         self.newline = "\r\n" if "\r\n" in text else "\n"
-        self._spans = {}
+        self._spans: Dict[Any, Any] = {}
         self._edits: List[Tuple[int, int, str]] = []
         self.root = root
         self._map(root, _scan(text))

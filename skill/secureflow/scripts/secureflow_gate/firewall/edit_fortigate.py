@@ -160,14 +160,16 @@ class FortigateEditor:
 
     def _address_lines(self, parsed: FuzzySet) -> Lines:
         space, low, high = parsed.certain[0]
-        kind = ipaddress.IPv6Address if space == 6 else ipaddress.IPv4Address
-        first, last = kind(low), kind(high)
-        networks = list(ipaddress.summarize_address_range(first, last))  # type: ignore[type-var]
-        if len(networks) == 1 and space == 6:
-            return ["set ip6 %s" % networks[0]]
+        lines = ["set type iprange"]
+        if space == 6:
+            first6, last6 = ipaddress.IPv6Address(low), ipaddress.IPv6Address(high)
+            networks6 = list(ipaddress.summarize_address_range(first6, last6))
+            return ["set ip6 %s" % networks6[0]] if len(networks6) == 1 else lines + ["set start-ip %s" % first6, "set end-ip %s" % last6]
+        first, last = ipaddress.IPv4Address(low), ipaddress.IPv4Address(high)
+        networks = list(ipaddress.summarize_address_range(first, last))
         if len(networks) == 1:
             return ["set subnet %s %s" % (networks[0].network_address, networks[0].netmask)]
-        return ["set type iprange", "set start-ip %s" % first, "set end-ip %s" % last]
+        return lines + ["set start-ip %s" % first, "set end-ip %s" % last]
 
     def _address_object(self, text: str, version: int = 4) -> str:
         """Name of an address object equal to a literal or an interface network, created if missing."""

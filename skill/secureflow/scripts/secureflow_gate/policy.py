@@ -84,11 +84,9 @@ def load_policy(path: str, today: Optional[_dt.date] = None) -> Policy:
         if not isinstance(entry, dict):
             policy.warnings.append("%s is not an object and was ignored" % label)
             continue
-        rule_id = entry.get("rule_id")
-        match_path = entry.get("path")
-        reason = entry.get("reason")
-        expires = entry.get("expires")
-        if not all(isinstance(value, str) and value.strip() for value in (rule_id, match_path, reason, expires)):
+        values = [entry.get(key) for key in ("rule_id", "path", "reason", "expires")]
+        rule_id, match_path, reason, expires = (value if isinstance(value, str) else "" for value in values)
+        if not all(value.strip() for value in (rule_id, match_path, reason, expires)):
             policy.warnings.append("%s is missing rule_id, path, reason, or expires and was ignored" % label)
             continue
         expiry = _parse_date(expires)

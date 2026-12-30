@@ -107,7 +107,7 @@ class Rule:
             "interface": self.interface or ANY,
             **({} if self.out_interfaces == (ANY,) else {"to_interface": ",".join(self.out_interfaces)}),
             "direction": self.direction,
-            "ip_version": {(4,): "ipv4", (6,): "ipv6"}.get(tuple(sorted(self.versions)), "both"),
+            "ip_version": "both" if len(self.versions) > 1 else "ipv6" if 6 in self.versions else "ipv4",
             "protocol": self.protocol,
             "source": self.source or ANY,
             "destination": self.destination or ANY,

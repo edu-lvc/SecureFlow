@@ -282,9 +282,9 @@ class _Session:
         if name == "add_alias":
             label = values.object_name(op["name"])
             kind = values.choice(op["type"], "type", ALIAS_TYPES)
-            entries = values.alias_values(op["values"], kind, label)
-            editor.add_alias(label, kind, entries, description or "")
-            return {"id": label, "summary": "%s alias with %d value(s)" % (kind, len(entries))}
+            fresh = values.alias_values(op["values"], kind, label)
+            editor.add_alias(label, kind, fresh, description or "")
+            return {"id": label, "summary": "%s alias with %d value(s)" % (kind, len(fresh))}
         label = text_value(op["name"], "name")
         alias = editor.model.aliases.get(label)
         if alias is None:
@@ -297,7 +297,7 @@ class _Session:
             return {"id": label, "summary": "deleted"}
         if "values" not in op and description is None:
             raise EditError("update_alias needs values or description.")
-        entries = None
+        entries: Optional[List[str]] = None
         if "values" in op:
             kind = {"service": "port", "ipmask": "network", "group": "network", "iprange": "network"}.get(alias.type, alias.type)
             if kind not in ALIAS_TYPES:
@@ -383,7 +383,8 @@ def _describe(rule: Rule) -> str:
 
 def _findings(model: Firewall, known: Dict[str, Optional[str]]) -> Dict[Tuple[str, str], Dict[str, Any]]:
     """Findings keyed by check and object, so that a moved line is not a new finding."""
-    names = {model.config.locator(item.node): item.id for item in [*model.rules, *model.forwards]}
+    items: List[Union[Rule, Forward]] = [*model.rules, *model.forwards]
+    names = {model.config.locator(item.node): item.id for item in items}
     result: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for _, outcome in analyze_firewall(model):
         for finding in outcome.findings:
@@ -392,7 +393,7 @@ def _findings(model: Firewall, known: Dict[str, Optional[str]]) -> Dict[Tuple[st
                 name = names.get(locator, locator)
                 subjects.append(known.get(name) or name)
             key = (finding.rule_id, ",".join(sorted(subjects)))
-            entry = {
+            entry: Dict[str, Any] = {
                 "rule_id": finding.rule_id, "title": finding.title, "severity": finding.severity,
                 "result": finding.result.value, "message": finding.message, "objects": subjects,
             }
@@ -448,10 +449,10 @@ def _questions(before: Firewall, after: Firewall) -> List[Tuple[str, str, str, O
     for wan in [item.name for item in after.wans if item.enabled]:
         questions += [("internet", "firewall", "tcp", port, wan) for port in sorted(admin | published)[:60]]
     for rule in changed[:20]:
-        target = rule.destination_set.certain
+        named = rule.destination_set.certain
         # A specific destination deserves its own question; "any" is covered above.
-        if len(target) == 1 and target[0][0] in (4, 6) and target[0][1] == target[0][2]:
-            address = str(ipaddress.IPv4Address(target[0][1]) if target[0][0] == 4 else ipaddress.IPv6Address(target[0][1]))
+        if len(named) == 1 and named[0][0] in (4, 6) and named[0][1] == named[0][2]:
+            address = str(ipaddress.IPv4Address(named[0][1]) if named[0][0] == 4 else ipaddress.IPv6Address(named[0][1]))
             origins = [name for name in rule.interfaces if after.interface(name)] if ANY not in rule.interfaces else inside
             for origin in origins[:6]:
                 item = after.interface(origin)

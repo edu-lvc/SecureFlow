@@ -223,7 +223,7 @@ def analyze_authentication(model: CSharpModel, rules: Dict[str, Rule]) -> Contro
                     "Authentication middleware",
                     Status.PASS,
                     "Authentication is registered and the authentication middleware is invoked.",
-                    [first_config, first_use],
+                    [item for item in (first_config, first_use) if item is not None],
                     [auth_rule.id] if auth_rule is not None else [],
                 )
             )

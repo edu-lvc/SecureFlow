@@ -7,7 +7,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence
+from typing import Any, Dict, NoReturn, Optional, Sequence
 
 from . import POLICY_SCHEMA, __version__
 from .claims import ClaimsError
@@ -357,7 +357,7 @@ def _program_name() -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     class _Parser(argparse.ArgumentParser):
-        def error(self, message: str) -> None:
+        def error(self, message: str) -> NoReturn:
             self.print_usage(sys.stderr)
             self.exit(3, "%s: error: %s\n" % (self.prog, message))
 

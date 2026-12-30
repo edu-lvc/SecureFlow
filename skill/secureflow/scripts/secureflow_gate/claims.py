@@ -70,9 +70,9 @@ def _validate_evidence(
     errors: List[str] = []
     if not isinstance(evidence, dict):
         return False, ["%s is not an object" % label], None
-    relpath = evidence.get("path")
-    line = evidence.get("line")
-    snippet = evidence.get("snippet")
+    relpath: Any = evidence.get("path")
+    line: Any = evidence.get("line")
+    snippet: Any = evidence.get("snippet")
     digest = evidence.get("sha256", "")
     if not isinstance(relpath, str) or not relpath.strip():
         errors.append("%s.path must be a non-empty string" % label)
@@ -205,7 +205,7 @@ def audit_claims(
             continue
 
         assert claimed is not None
-        actual = control_statuses[control]
+        actual = control_statuses[str(control)]
         entry["gate_status"] = actual.value
         verdict, reason = _verdict(claimed, actual)
         entry["verdict"] = verdict

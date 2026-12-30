@@ -142,9 +142,9 @@ def _cmd_guard(args: argparse.Namespace) -> int:
         launcher = Path(__file__).resolve().parents[1] / "secureflow-gate.py"
         installed = shutil.which("secureflow")
         if launcher.is_file():
-            command = (sys.executable, str(launcher))
+            command = [sys.executable, str(launcher)]
         elif installed:
-            command = (str(Path(installed).resolve()),)
+            command = [str(Path(installed).resolve())]
         else:
             raise EditError("The secureflow command is not on the PATH.")
         _say(json.dumps(hook_settings(command), indent=2))

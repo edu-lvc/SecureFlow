@@ -103,7 +103,7 @@ def _enrollment(config: _Config, control: ControlBuilder) -> None:
 
 
 def _coverage(config: _Config, control: ControlBuilder, manager: bool) -> None:
-    modules = [
+    modules: List[Tuple[str, Tuple[str, ...], str, str, str, str]] = [
         ("WZH-MON-001", ("syscheck",), "disabled", "yes", "no", "File integrity monitoring"),
         ("WZH-MON-002", ("sca",), "enabled", "no", "yes", "Configuration assessment"),
         ("WZH-MON-004", ("rootcheck",), "disabled", "yes", "no", "Rootkit and anomaly detection"),

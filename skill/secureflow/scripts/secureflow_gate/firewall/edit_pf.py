@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from .edit_values import EditError, Values, short_hash
 from .ir import ANY, Alias, Firewall, Forward, Rule
@@ -102,7 +102,8 @@ class PfEditor:
 
     def _at(self, place: Tuple[str, int]) -> str:
         node = self.model.config.findall(place[0])[place[1]]
-        return next(item.id for item in [*self.model.rules, *self.model.forwards] if item.node is node)
+        items: List[Union[Rule, Forward]] = [*self.model.rules, *self.model.forwards]
+        return next(item.id for item in items if item.node is node)
 
     # --- rules -----------------------------------------------------------------------
 
@@ -471,7 +472,7 @@ class PfEditor:
         if "enabled" in changes:
             self._flag(node, "disabled", not changes["enabled"])
         for rule in self._linked(forward):
-            linked = {key: changes[key] for key in ("interface", "protocol", "source", "enabled") if key in changes}
+            linked: Dict[str, Any] = {key: changes[key] for key in ("interface", "protocol", "source", "enabled") if key in changes}
             if "target" in changes:
                 linked["destination"] = changes["target"]
             if "local_port" in changes:

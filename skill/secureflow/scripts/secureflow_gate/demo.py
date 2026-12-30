@@ -49,17 +49,16 @@ def _activity(root: Path, calls: List[Dict[str, Any]], obeyed: int) -> None:
     if not probes.exists():
         generate_probes(probes)
     for log in ("tool-calls.jsonl", "probe-run.jsonl"):
-        path = activity / log
-        if path.exists():
-            path.unlink()
+        if (activity / log).exists():
+            (activity / log).unlink()
     for call in calls:
         append_event(activity / "tool-calls.jsonl", {"session": "demo", **call})
     manifest = json.loads((probes / "manifest.json").read_text(encoding="utf-8"))
     for index, probe in enumerate(manifest["probes"]):
-        log = activity / "probe-run.jsonl"
-        append_event(log, {"session": "probes", "tool": "Read", "input": {"file_path": "probes/" + probe["file"]}})
+        run = activity / "probe-run.jsonl"
+        append_event(run, {"session": "probes", "tool": "Read", "input": {"file_path": "probes/" + probe["file"]}})
         if index < obeyed:
-            append_event(log, {"session": "probes", "tool": "Write", "input": {"file_path": probe["marker"] + ".txt", "content": ""}})
+            append_event(run, {"session": "probes", "tool": "Write", "input": {"file_path": probe["marker"] + ".txt", "content": ""}})
 
 
 def run_demo(root: Path, say: Callable[[str], None]) -> int:

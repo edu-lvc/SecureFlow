@@ -286,8 +286,8 @@ class FortigateAdapter:
         for transport in ("tcp", "udp", "sctp"):
             tokens = node.values(transport + "-portrange")
             if tokens:
-                ports, sources = _ranges(tokens)
-                result.append(Service(frozenset({transport}), ports, sources))
+                accepted, sources = _ranges(tokens)
+                result.append(Service(frozenset({transport}), accepted, sources))
         limited = node.get("fqdn") or node.get("iprange") not in ("", "0.0.0.0")
         return [Service(unknown=(name,))] if limited or not result else result
 

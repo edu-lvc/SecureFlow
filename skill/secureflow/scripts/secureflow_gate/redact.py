@@ -41,7 +41,7 @@ _TOKEN = re.compile(
 
 _PEM = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[\s\S]*)")
 _BEARER = re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{16,}")
-_SECRET_NAME = re.compile(r"(?i)(^|[_-])(" + _KEY + r"|token|auth|credentials?|pat)($|[_-])")
+_SECRET_NAME = re.compile(r"(?i)(^|[_-])(" + _KEY + r"|token|auth|authorization|cookie|credentials?|pat)($|[_-])")
 
 
 def contains_credential(text: str) -> bool:
@@ -50,7 +50,9 @@ def contains_credential(text: str) -> bool:
 
 
 def is_secret_name(name: str) -> bool:
-    return bool(_SECRET_NAME.search(name))
+    """Whether a parameter, variable or header name denotes a credential."""
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name)
+    return bool(_SECRET_NAME.search(name) or _SECRET_NAME.search(words))
 
 
 def is_placeholder(value: str) -> bool:

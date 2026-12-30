@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .model import Evidence, ScanFile, snippet_hash
 
@@ -399,9 +399,6 @@ def parse_controllers(file: ScanFile, masked: str) -> List[Endpoint]:
             method_attrs_start = body_start + attr_match.start()
             method_attrs = file.text[method_attrs_start : body_start + attr_match.end()]
             method_attrs_masked = body[attr_match.start() : attr_match.end()]
-            after = body[attr_match.end() :]
-            stripped = after.lstrip()
-            offset = len(after) - len(stripped)
             signature = _method_signature(body, attr_match.end())
             if signature is None:
                 continue

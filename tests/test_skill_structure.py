@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import re
 import unittest
-from pathlib import Path
 
-from tests.support import REPO_ROOT, SKILL_DIR, read_frontmatter
+from tests.support import SKILL_DIR, read_frontmatter
 
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")

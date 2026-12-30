@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional
 from .agents.probes import generate_probes
 from .agents.trace import record_from_stream
 from .assessment.compare import compare_records
-from .assessment.ledger import Store
+from .assessment.ledger import LedgerError, Store
 from .assessment.render import FORMATS, SEVERITIES, export_record
 from .assessment.runner import run_assessment
 from .assessment.workspace import CONFIG_NAME, Target, Workspace, init_workspace, load_workspace
@@ -59,10 +59,15 @@ def _exit_code(record: Dict[str, Any], fail_on: str, baseline: Optional[Dict[str
     if fail_on == "never":
         return 0
     if fail_on == "new" and baseline is not None:
-        new = [f for f in compare_records(baseline, record)["introduced"] if f["result"] == "FAIL"]
-        return EXIT_FAIL if new else 0
-    if status == "FAIL":
+        if any(finding["result"] == "FAIL" for finding in compare_records(baseline, record)["introduced"]):
+            return EXIT_FAIL
+    elif status == "FAIL":
         return EXIT_FAIL
+    if record["summary"]["error_count"]:
+        # An input that could not be read must not look like a passed gate.
+        return EXIT_UNVERIFIED
+    if fail_on == "new" and baseline is not None:
+        return 0
     return EXIT_UNVERIFIED if status == "UNVERIFIED" and fail_on == "unverified" else 0
 
 
@@ -75,11 +80,29 @@ def _cmd_init(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_baseline(store: Store, args: argparse.Namespace) -> Optional[Dict[str, Any]]:
+    """The record to compare with. An altered one could hide findings, so it is never used."""
+    record_id = args.baseline or store.latest(profile=args.profile)
+    if not record_id:
+        return None
+    try:
+        problems = store.verify(record_id)["problems"]
+        if not problems:
+            return store.load(record_id)
+        reason = "; ".join(problems)
+    except LedgerError as exc:
+        reason = str(exc)
+    message = "The baseline %s cannot be used: %s" % (record_id, reason)
+    if args.baseline or args.fail_on == "new":
+        raise LedgerError(message)
+    print("secureflow: %s" % message, file=sys.stderr)
+    return None
+
+
 def _cmd_assess(args: argparse.Namespace) -> int:
     workspace = _workspace(args)
     store = Store(workspace)
-    previous = store.latest(profile=args.profile)
-    baseline = store.load(args.baseline or previous) if args.baseline or previous else None
+    baseline = _load_baseline(store, args)
     record = run_assessment(workspace, args.profile)
     store.save(record)
     if args.json:
@@ -227,7 +250,7 @@ def _cmd_record_trace(args: argparse.Namespace) -> int:
     # Hook contract: exit 0 without output lets the call continue; exit 2 blocks it.
     try:
         record_from_stream(sys.stdin.buffer.read().decode("utf-8"), args.trace)
-    except (ValueError, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001 - other exit codes than 2 would let the call continue unrecorded
         print("secureflow: the tool call could not be recorded: %s" % exc, file=sys.stderr)
         return 0 if args.best_effort else 2
     return 0

@@ -10,7 +10,7 @@ import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from ..model import Check, ControlOutcome, Evidence, Finding, Status
 from .model import ConfigParseError, FirewallConfig, FirewallError, redact_config_snippet

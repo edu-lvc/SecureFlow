@@ -75,6 +75,22 @@ def collect_sources(workspace: Workspace, target: Target) -> List[Dict[str, Any]
     return [_file_entry(workspace, path) for path in paths if path.is_file()]
 
 
+def policy_source(workspace: Workspace) -> Optional[Dict[str, Any]]:
+    """The accepted-risk policy decides results too, so it is tracked like an input."""
+    return _file_entry(workspace, workspace.policy) if workspace.policy and workspace.policy.is_file() else None
+
+
+def _expiry(created: _dt.datetime, days: int, targets: Sequence[Dict[str, Any]]) -> _dt.datetime:
+    """Evidence lifetime, cut short when a risk accepted by policy expires earlier."""
+    limits = [created + _dt.timedelta(days=days)]
+    for target in targets:
+        for finding in target["suppressed_findings"]:
+            last_day = _dt.date.fromisoformat(finding["suppression"]["expires"])
+            if last_day < limits[0].date():
+                limits.append(_dt.datetime.combine(last_day, _dt.time(), _dt.timezone.utc) + _dt.timedelta(days=1))
+    return min(limits)
+
+
 # --- auditors ------------------------------------------------------------------------------
 
 
@@ -190,10 +206,11 @@ def run_assessment(
         "schema_version": ASSESSMENT_SCHEMA,
         "id": "SFA-%s-%s" % (created.strftime("%Y%m%dT%H%M%SZ"), secrets.token_hex(4)),
         "created_at": created.isoformat(),
-        "expires_at": (created + _dt.timedelta(days=workspace.evidence_ttl_days)).isoformat(),
+        "expires_at": _expiry(created, workspace.evidence_ttl_days, targets).isoformat(),
         "tool": {"name": "secureflow", "version": __version__},
         "workspace": {"name": workspace.name, "owner": workspace.owner, "scope": workspace.scope},
         "profile": profile,
+        "policy": policy_source(workspace),
         "method": METHOD,
         "summary": {
             "overall_status": worst_status([Status.parse(target["status"]) for target in targets]).value,

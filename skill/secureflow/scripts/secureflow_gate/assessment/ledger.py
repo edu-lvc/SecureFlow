@@ -20,12 +20,17 @@ from typing import Any, Dict, List, Optional
 from ..locking import FileLock
 from ..model import Status
 from ..report import canonical_json
-from .runner import ASSESSMENT_SCHEMA, collect_sources
+from .runner import ASSESSMENT_SCHEMA, collect_sources, policy_source
 from .workspace import Workspace
 
 KEY_VARIABLE = "SECUREFLOW_SIGNING_KEY"
 GENESIS = "0" * 64
 _ID = re.compile(r"^SFA-\d{8}T\d{6}Z-[0-9a-f]{8}$")
+
+_ENTRY_FIELDS = {
+    "seq": int, "id": str, "created_at": str, "overall_status": str, "finding_count": int, "review_count": int,
+    "record_sha256": str, "prev": str, "hash": str,
+}
 
 
 class LedgerError(ValueError):
@@ -111,7 +116,9 @@ class Store:
                 entry = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise LedgerError("Ledger line %d is not valid JSON" % number) from exc
-            if not isinstance(entry, dict) or not {"seq", "id", "hash", "prev", "record_sha256"} <= set(entry):
+            if not isinstance(entry, dict) or not all(
+                isinstance(entry.get(name), kind) for name, kind in _ENTRY_FIELDS.items()
+            ):
                 raise LedgerError("Ledger line %d is incomplete" % number)
             entries.append(entry)
         return entries
@@ -208,6 +215,11 @@ class Store:
         recorded: Dict[str, str] = {}
         current: Dict[str, str] = {}
         configured = {target.id: target for target in self.workspace.targets}
+        if record.get("policy"):
+            recorded[record["policy"]["path"]] = record["policy"]["sha256"]
+        policy = policy_source(self.workspace)
+        if policy:
+            current[policy["path"]] = policy["sha256"]
         for item in record["targets"]:
             recorded.update({source["path"]: source["sha256"] for source in item["sources"]})
             target = configured.get(item["id"])

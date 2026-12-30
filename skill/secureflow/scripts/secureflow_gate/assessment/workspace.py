@@ -179,7 +179,7 @@ def detect_targets(root: Path) -> List[Dict[str, Any]]:
                 "CLAUDE.md", "AGENTS.md", ".mcp.json", "opencode.json", ".claude/settings.json", ".cursor/mcp.json",
                 ".vscode/mcp.json", ".codex/config.toml",
             )
-            if name.endswith((".xml", ".conf")) and path.stat().st_size < 32 * 1024 * 1024:
+            if name.endswith((".xml", ".conf")) and path.is_file() and path.stat().st_size < 32 * 1024 * 1024:
                 with path.open("rb") as handle:
                     head = handle.read(4096)
                 kind = "pfsense" if b"<pfsense>" in head else "wazuh" if b"<ossec_config>" in head else None

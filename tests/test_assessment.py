@@ -147,7 +147,41 @@ class RunnerTests(Case):
         self.assertEqual("FAIL", self.assess(profile="network")["targets"][0]["status"])
 
 
+class AcceptedRiskTests(Case):
+    def accept(self, expires="2026-01-15"):
+        write_project(self.dir, {"policy.json": json.dumps({"schema_version": "secureflow.policy/v1", "suppressions": [
+            {"rule_id": "FW-RULE-003", "path": "config.xml", "reason": "Migration", "expires": expires}]})})
+        return self.workspace(policy="policy.json")
+
+    def test_evidence_does_not_outlive_an_accepted_risk(self) -> None:
+        store = Store(self.accept())
+        record = self.assess(profile="network")
+        self.assertEqual("PASS", record["summary"]["overall_status"])
+        # The acceptance covers 15 January; the default lifetime would reach 9 February.
+        self.assertEqual("2026-01-16T00:00:00+00:00", record["expires_at"])
+        self.assertEqual("TRUSTED", store.verify(record["id"], now=NOW)["verdict"])
+        self.assertEqual("EXPIRED", store.verify(record["id"], now=dt.datetime(2026, 1, 16, tzinfo=UTC))["verdict"])
+
+    def test_a_changed_or_removed_policy_makes_the_result_stale(self) -> None:
+        self.accept()
+        record = self.assess(profile="network")
+        changed = Store(self.accept("2026-01-14")).verify(record["id"], now=NOW)
+        self.assertEqual(("STALE", ["policy.json"]), (changed["verdict"], changed["sources"]["changed"]))
+        removed = Store(self.workspace()).verify(record["id"], now=NOW)
+        self.assertEqual(("STALE", ["policy.json"]), (removed["verdict"], removed["sources"]["missing"]))
+
+
 class LedgerTests(Case):
+    def test_malformed_ledger_entries_are_reported(self) -> None:
+        self.assess()
+        ledger = self.dir / ".secureflow" / "ledger.jsonl"
+        good = json.loads(ledger.read_text(encoding="utf-8"))
+        store = Store(load_workspace(self.dir / "secureflow.json"))
+        for bad in ({**good, "seq": "1"}, {k: v for k, v in good.items() if k != "overall_status"}, {**good, "hash": 5}):
+            ledger.write_text(json.dumps(bad) + "\n", encoding="utf-8")
+            with self.assertRaises(LedgerError):
+                store.history()
+
     def verify(self, record_id, now=NOW):
         return Store(load_workspace(self.dir / "secureflow.json")).verify(record_id, now=now)
 
@@ -313,6 +347,26 @@ class PlatformCliTests(Case):
         self.assertEqual(0, self.cli("assess", "--fail-on", "new").returncode)
         self.firewall(BAD_RULE + BAD_RULE.replace("10.0.0.5", "10.0.0.6"))
         self.assertEqual(1, self.cli("assess", "--fail-on", "new").returncode)
+
+    def test_fail_on_new_does_not_trust_an_edited_baseline(self) -> None:
+        self.cli("assess")
+        path = next((self.dir / ".secureflow" / "assessments").glob("*.json"))
+        path.write_text(path.read_text(encoding="utf-8").replace("Test <", "Edited <"), encoding="utf-8")
+        gated = self.cli("assess", "--fail-on", "new")
+        self.assertEqual(3, gated.returncode)
+        self.assertIn("baseline", gated.stderr)
+        # Without a gate on the baseline the assessment still runs, and says why nothing was compared.
+        plain = self.cli("assess")
+        self.assertEqual(1, plain.returncode)
+        self.assertNotIn("Since", plain.stdout)
+        self.assertIn("baseline", plain.stderr)
+
+    def test_an_unreadable_target_never_exits_zero(self) -> None:
+        self.cli("assess")
+        (self.dir / "fw" / "config.xml").write_text("<broken", encoding="utf-8")
+        self.assertEqual(2, self.cli("assess", "--fail-on", "new").returncode)
+        self.assertEqual(2, self.cli("assess", "--profile", "network").returncode)
+        self.assertEqual(0, self.cli("assess", "--fail-on", "never").returncode)
 
     def test_verify_exit_codes(self) -> None:
         self.cli("assess")

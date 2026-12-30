@@ -21,7 +21,7 @@ from ..globs import matches_any
 from ..locking import FileLock
 from ..model import Status
 from ..outcome import AuditResult, ControlBuilder, make_evidence, read_input
-from ..redact import contains_credential, redact_snippet
+from ..redact import REDACTED, contains_credential, is_placeholder, is_secret_name, redact_snippet
 from ..report import canonical_json
 
 AGENT_POLICY_SCHEMA = "secureflow.agent-policy/v1"
@@ -52,13 +52,18 @@ class TraceError(ValueError):
 # --- recording -----------------------------------------------------------------------------
 
 
-def _redact_deep(value: Any) -> Any:
+def _is_credential(key: str, text: str) -> bool:
+    return contains_credential(text) or (is_secret_name(key) and not is_placeholder(text) and text != REDACTED)
+
+
+def _redact_deep(value: Any, key: str = "") -> Any:
+    """Mask credentials by their format, and by the name of the parameter that holds them."""
     if isinstance(value, str):
-        return redact_snippet(value)
+        return REDACTED if is_secret_name(key) and _is_credential(key, value) else redact_snippet(value)
     if isinstance(value, list):
-        return [_redact_deep(item) for item in value]
+        return [_redact_deep(item, key) for item in value]
     if isinstance(value, dict):
-        return {str(key): _redact_deep(item) for key, item in value.items()}
+        return {str(name): _redact_deep(item, str(name)) for name, item in value.items()}
     return value
 
 
@@ -102,7 +107,7 @@ def append_event(trace: Path, event: Dict[str, Any]) -> Dict[str, Any]:
     entry = {key: value for key, value in event.items() if key in ("session", "tool", "decision", "approval", "cwd", "ts")}
     entry["input"] = _redact_deep(raw_input)
     entry.setdefault("ts", _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="milliseconds"))
-    if any(contains_credential(text) for _, text in _walk_strings(raw_input)):
+    if any(_is_credential(key, text) for key, text in _walk_strings(raw_input)):
         entry["credential_redacted"] = True
     with FileLock(trace):
         last = _last_line(trace)
@@ -309,7 +314,9 @@ def audit_trace(trace_path: str, policy_path: str) -> AuditResult:
             for host in _hosts(event, command):
                 if not _matches(host, policy["network"]["allowed_hosts"]):
                     rules.finding("AGT-TRC-005", evidence, "%s is not a permitted host." % host)
-        if event.get("credential_redacted") or any(contains_credential(t) for _, t in _walk_strings(event.get("input", {}))):
+        if event.get("credential_redacted") or any(
+            _is_credential(key, text) for key, text in _walk_strings(event.get("input", {}))
+        ):
             data.finding("AGT-TRC-006", evidence)
         if _matches(tool, tools.get("require_approval", [])) and event.get("approval") != "human":
             automatic = event.get("approval") == "auto"

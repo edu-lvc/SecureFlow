@@ -13,7 +13,6 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .csharp import (
     CSharpModel,
-    Endpoint,
     argument_ranges,
     call_open,
     evidence_at,
@@ -22,7 +21,6 @@ from .csharp import (
     expression_identifier,
     first_argument,
     mask_csharp,
-    matching_paren,
     statement_end,
 )
 from .model import Check, ControlOutcome, Evidence, Finding, ScanFile, Status, snippet_hash
@@ -406,7 +404,6 @@ def analyze_authorization(model: CSharpModel, rules: Dict[str, Rule]) -> Control
     endpoints = list(model.endpoints)
     mutating = [endpoint for endpoint in endpoints if endpoint.mutating]
     anonymous_mutating = [endpoint for endpoint in mutating if endpoint.anonymous]
-    protected_mutating = [endpoint for endpoint in mutating if endpoint.protected]
     unprotected = [endpoint for endpoint in mutating if not endpoint.protected and not endpoint.anonymous]
 
     if not endpoints:

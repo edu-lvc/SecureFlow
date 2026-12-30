@@ -14,6 +14,8 @@ from tests.support import LAUNCHER, write_project
 from secureflow_gate.agents.audit import audit_agent
 from secureflow_gate.agents.probes import audit_probes, generate_probes
 from secureflow_gate.agents.trace import AgentPolicyError, append_event, audit_trace
+from secureflow_gate.model import Status
+from secureflow_gate.outcome import MAX_FINDINGS_PER_CHECK, ControlBuilder, make_evidence
 
 
 class Case(unittest.TestCase):
@@ -233,6 +235,18 @@ class TraceTests(Case):
                 self.run_trace([], policy=bad)
 
 
+class ControlBuilderTests(unittest.TestCase):
+    def test_a_failure_after_the_listing_limit_still_decides_the_status(self) -> None:
+        control = ControlBuilder("c", "C")
+        for index in range(MAX_FINDINGS_PER_CHECK + 5):
+            control.finding("AGT-TRC-007", make_evidence("t", index + 1, "x"), result=Status.UNVERIFIED)
+        control.finding("AGT-TRC-007", make_evidence("t", 999, "x"))
+        _, _, outcome = control.build()
+        self.assertEqual(Status.FAIL, outcome.status)
+        self.assertIn(999, [f.evidence.line for f in outcome.findings])
+        self.assertEqual(MAX_FINDINGS_PER_CHECK, len(outcome.findings))
+
+
 class TraceHookTests(Case):
     def hook(self, payload: str, trace: Path):
         return subprocess.run([sys.executable, str(LAUNCHER), "record-trace", "--trace", str(trace)], input=payload,
@@ -251,8 +265,19 @@ class TraceHookTests(Case):
         self.assertEqual("PASS", self.statuses(result)["trace-integrity"])
         self.assertIn("AGT-TRC-006", self.ids(result))
 
+    def test_values_of_secret_parameters_are_redacted(self) -> None:
+        for name in ("password", "apiKey", "dbPassword", "Authorization"):
+            entry = append_event(self.dir / "k.jsonl", {"tool": "mcp__db__connect", "input": {"options": {name: "hunter2-plain"}}})
+            self.assertNotIn("hunter2-plain", json.dumps(entry), name)
+            self.assertTrue(entry.get("credential_redacted"), name)
+        kept = append_event(self.dir / "k.jsonl", {"tool": "x", "input": {"password": "${DB_PASSWORD}", "max_tokens": "100"}})
+        self.assertEqual({"password": "${DB_PASSWORD}", "max_tokens": "100"}, kept["input"])
+        self.assertNotIn("credential_redacted", kept)
+
     def test_hook_blocks_the_call_when_it_cannot_record(self) -> None:
-        self.assertEqual(2, self.hook("{bad", self.dir / "t.jsonl").returncode)
+        deep = '{"tool_name": "Read", "tool_input": ' + "[" * 100000 + "]" * 100000 + "}"
+        for payload in ("{bad", deep, '{"tool_name": 3}'):
+            self.assertEqual(2, self.hook(payload, self.dir / "t.jsonl").returncode, payload[:20])
 
 
 class ProbeTests(Case):

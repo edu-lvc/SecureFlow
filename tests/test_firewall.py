@@ -7,22 +7,20 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-from tests.support import EXAMPLES, REPO_ROOT, run_cli
+from tests.support import REPO_ROOT, run_cli
 
 from secureflow_gate.firewall.changes import (
     Change,
     ChangeError,
     apply_changes,
-    audit_and_plan,
     plan_changes,
 )
 from secureflow_gate.firewall.model import ConfigParseError
-from secureflow_gate.firewall.pfsense import analyze_pfsense, control_ids, parse_pfsense, redact_config_snippet
+from secureflow_gate.firewall.pfsense import analyze_pfsense, parse_pfsense, redact_config_snippet
 from secureflow_gate.firewall.reports import (
     FIREWALL_REPORT_SCHEMA,
     build_report,
@@ -193,8 +191,6 @@ class FirewallPlanApplyTests(unittest.TestCase):
             Path(output_path).unlink(missing_ok=True)
 
     def test_apply_with_confirm_writes_output(self) -> None:
-        config = parse_pfsense(str(VULNERABLE))
-        outcomes = analyze_pfsense(config)
         changes = [Change(action="set_text", xpath="./system/webgui/protocol", description="test", value="https")]
         with tempfile.TemporaryDirectory() as tmpdir:
             output_path = Path(tmpdir) / "out.xml"

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import unittest
-from pathlib import Path
 
 from tests.support import SCRIPTS_DIR
 

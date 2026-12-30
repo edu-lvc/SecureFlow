@@ -12,7 +12,6 @@ from typing import Any, Dict, List, Sequence, Set
 
 from .mitre import applicable_sources_for_finding, load_mapping
 from .sigma import generate_sigma
-from .telemetry import load_sources
 
 
 def build_coverage(
@@ -20,7 +19,6 @@ def build_coverage(
     control_ids: Sequence[str],
 ) -> Dict[str, Any]:
     mapping = load_mapping()
-    sources_meta = load_sources()
 
     covered_controls: Set[str] = set()
     uncovered_controls: Set[str] = set(control_ids)

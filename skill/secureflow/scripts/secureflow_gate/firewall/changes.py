@@ -6,15 +6,15 @@ mode that writes a new configuration file; AUDIT and PLAN are read-only.
 
 from __future__ import annotations
 
+import re
 import shutil
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..model import Status
 from .model import FirewallConfig, FirewallError
-from .pfsense import analyze_pfsense, control_ids, parse_pfsense, redact_config_snippet
+from .pfsense import analyze_pfsense, parse_pfsense
 from .reports import build_report
 
 
@@ -242,6 +242,9 @@ def apply_changes(
             parent = element
             if parent is None:
                 applied.append({**change.to_dict(), "status": "skipped", "reason": "Parent not found."})
+                continue
+            if re.search(r"<!DOCTYPE|<!ENTITY", change.value, re.IGNORECASE):
+                applied.append({**change.to_dict(), "status": "skipped", "reason": "Entity declarations are not accepted."})
                 continue
             try:
                 new_elem = ET.fromstring(change.value)

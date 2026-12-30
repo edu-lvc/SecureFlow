@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .. import FIREWALL_REPORT_SCHEMA, __version__
 from ..model import ControlOutcome, Finding, Status, worst_status
-from ..report import canonical_json, finalize_report
+from ..report import finalize_report
 from .model import FirewallConfig
 
 

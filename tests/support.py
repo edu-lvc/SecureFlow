@@ -23,7 +23,6 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from secureflow_gate.engine import run_scan  # noqa: E402
-from secureflow_gate.model import Status  # noqa: E402
 
 
 def write_project(root: Path, files: Dict[str, str]) -> Path:
@@ -31,7 +30,9 @@ def write_project(root: Path, files: Dict[str, str]) -> Path:
     for relpath, content in files.items():
         target = root / Path(relpath)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8", newline="\n")
+        # Path.write_text has no newline argument before Python 3.10.
+        with target.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
     return root
 
 

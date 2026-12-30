@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-import tempfile
 import unittest
-from pathlib import Path
 
 from tests.support import GateTestCase
 
@@ -16,7 +14,6 @@ from secureflow_gate.detections.mitre import (
     validate_technique_id,
 )
 from secureflow_gate.detections.sigma import generate_sigma, sigma_to_json, sigma_to_yaml
-from secureflow_gate.detections.telemetry import load_sources
 from secureflow_gate.detections.coverage import build_coverage
 
 

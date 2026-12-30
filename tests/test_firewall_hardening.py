@@ -207,6 +207,14 @@ class PlannerTests(FirewallCase):
         with self.assertRaisesRegex(ChangeError, "overwrite"):
             apply_changes(str(path), [], str(path), confirm=True)
 
+    def test_plan_values_cannot_declare_entities(self) -> None:
+        path = self.write("<filter/>")
+        value = '<!DOCTYPE x [<!ENTITY a "boom">]><x>&a;</x>'
+        out = self.dir / "o.xml"
+        applied, _ = apply_changes(str(path), [Change("append", ".", "add", value)], str(out), confirm=True)
+        self.assertEqual("skipped", applied[0]["status"])
+        self.assertNotIn("boom", out.read_text(encoding="utf-8"))
+
     def test_cli_rejects_a_plan_made_for_another_config(self) -> None:
         plan = self.dir / "plan.json"
         run_cli("plan-firewall", "--config", str(VULNERABLE), "--changes", str(plan))

@@ -72,7 +72,11 @@ class ControlBuilder:
         bucket = self._findings.setdefault(check_id, [])
         if len(bucket) >= MAX_FINDINGS_PER_CHECK:
             self._overflow[check_id] = self._overflow.get(check_id, 0) + 1
-            return
+            # The list is capped, but a failure must never be hidden behind items to review.
+            position = next((i for i, item in enumerate(bucket) if item.result != Status.FAIL), None)
+            if result != Status.FAIL or position is None:
+                return
+            del bucket[position]
         bucket.append(
             Finding(
                 rule_id=check_id,

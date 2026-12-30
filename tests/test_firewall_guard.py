@@ -12,7 +12,6 @@ from pathlib import Path
 from tests.support import LAUNCHER, REPO_ROOT, run_cli_in_process
 from tests.test_firewall_edit import EditCase
 
-from secureflow_gate.firewall import load_firewall
 from secureflow_gate.firewall.guard import review_tool_call
 
 CLI = "secureflow edit-firewall --config config.xml --edits edit.json"

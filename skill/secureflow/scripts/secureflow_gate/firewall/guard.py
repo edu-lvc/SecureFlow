@@ -139,7 +139,7 @@ def _segments(command: str, powershell: bool) -> Iterator[List[str]]:
     """Split a command line into simple commands, each a list of words."""
     text = re.sub(r"[\\`]\r?\n", " ", command)
     if powershell:
-        text = text.replace("\\", "\\\\")
+        text = text.replace("\\", "/")  # PowerShell accepts both separators on every system
     words: List[str] = []
     for line in text.splitlines():
         lexer = shlex.shlex(line, posix=True, punctuation_chars=";|&<>()")

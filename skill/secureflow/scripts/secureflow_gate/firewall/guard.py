@@ -235,6 +235,8 @@ def _summary(result: EditResult, args: argparse.Namespace, others: bool) -> str:
         lines.append("Writes %s. The original %s stays unchanged." % (args.output or "(no output given)", args.config))
     if others:
         lines.append("CAUTION: the command line contains other commands that are not described here.")
+    if result.vdom:
+        lines.append("FortiGate VDOM %s." % result.vdom)
     lines.append("Changes:")
     lines += ["- %s %s: %s" % (item["op"], item["id"], _line(item["summary"], 260)) for item in _first(result.operations, 12)]
     lines += _more(result.operations, 12)

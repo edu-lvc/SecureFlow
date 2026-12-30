@@ -42,7 +42,7 @@ EDIT_SCHEMA = "secureflow.firewall.edit/v1"
 RECORD_SCHEMA = "secureflow.firewall.edit-record/v1"
 WAIVABLE = ("new-findings", "lockout", "no-effect")
 _MAX_OPERATIONS = 200
-_REQUEST = ("schema_version", "config_sha256", "reason", "operations", "expect")
+_REQUEST = ("schema_version", "config_sha256", "reason", "vdom", "operations", "expect")
 _EXPECT = ("from", "to", "protocol", "port", "interface", "expect")
 _SEVERITY = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 Editor = Union[PfEditor, FortigateEditor]
@@ -97,6 +97,10 @@ class EditResult:
     def sha256(self) -> str:
         return hashlib.sha256(self.data).hexdigest()
 
+    @property
+    def vdom(self) -> str:
+        return getattr(self.after.config, "vdom", "")
+
     def to_dict(self, written: Optional[str] = None) -> Dict[str, Any]:
         """The change record: what was asked, what it does and who can verify it."""
         return {
@@ -104,6 +108,7 @@ class EditResult:
             "tool": {"name": "secureflow-gate", "version": __version__},
             "created_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
             "vendor": self.vendor,
+            **({"vdom": self.vdom} if self.vdom else {}),
             "config": Path(self.path).name,
             "config_sha256": self.before.config.sha256,
             "result_sha256": self.sha256,
@@ -524,6 +529,10 @@ def _guard(result: EditResult, session: _Session, allow: Sequence[str], expect: 
             )
         if not rule.log and rule.action == PASS and after.faces_wan(rule):
             result.warnings.append("Rule %s accepts traffic from the Internet without logging." % rule.id)
+        if rule.nat is False and rule.action == PASS and not after.central_nat and 4 in rule.versions and any(
+            item.name in rule.out_interfaces for item in after.wans
+        ) and not after.faces_wan(rule):
+            result.warnings.append("Rule %s lets traffic out to the Internet without NAT; private addresses get no answer." % rule.id)
     active = {(item.interface, item.target, item.local_port) for item in after.forwards if item.enabled}
     # Not every product links a port forward to its rule, so a rule can be left behind.
     left = {(item.interface, item.target, item.local_port) for item in session.retired} - active
@@ -564,6 +573,7 @@ def prepare_edit(path: str, request: Any, vendor: str = "auto", allow: Sequence[
     parsed = [_operation(entry, index) for index, entry in enumerate(operations)]
     expected = [_expectation(entry, index) for index, entry in enumerate(expect)]
     reason = text_value(data.get("reason", ""), "reason", 1000)
+    vdom = text_value(data.get("vdom", ""), "vdom")
 
     if not Path(path).is_file():
         raise FirewallError("Configuration file not found: %s" % path)
@@ -575,7 +585,9 @@ def prepare_edit(path: str, request: Any, vendor: str = "auto", allow: Sequence[
     vendor = detect_vendor(raw) if vendor == "auto" else vendor
     if vendor not in VENDORS:
         raise EditError("Could not recognize the firewall configuration in %s." % path)
-    editor: Editor = FortigateEditor(path, raw) if vendor == "fortigate" else PfEditor(path, raw, vendor)
+    editor: Editor = FortigateEditor(path, raw, vdom) if vendor == "fortigate" else PfEditor(path, raw, vendor)
+    if vdom and vendor != "fortigate":
+        raise EditError("vdom only exists on FortiGate.")
     before = editor.model
     session = _Session(editor)
     done = []

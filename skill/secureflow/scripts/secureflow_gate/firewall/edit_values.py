@@ -25,12 +25,14 @@ WITH_PORTS = ("tcp", "udp", "tcp/udp", "sctp")
 VERSIONS = ("ipv4", "ipv6", "both")
 RULE_FIELDS = (
     "action", "interface", "to_interface", "direction", "ip_version", "protocol", "source", "destination", "port",
-    "log", "enabled", "description",
+    "log", "enabled", "description", "nat", "ips_sensor",
 )
 FORWARD_FIELDS = (
     "name", "interface", "to_interface", "protocol", "source", "external", "external_port", "target", "local_port",
     "description", "enabled", "filter_rule",
 )
+# Sensors that FortiOS ships; exports may leave them out.
+_FACTORY_SENSORS = ("default", "all_default", "all_default_pass", "protect_client", "protect_http_server", "protect_email_server", "high_security")
 ALIAS_TYPES = ("host", "network", "port")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff\ufffe\uffff]")
 _FQDN = re.compile(r"^(?=.{4,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$")
@@ -204,8 +206,10 @@ class Values:
         if "ip_version" in fields:
             result["ip_version"] = self.choice(fields["ip_version"], "ip_version", VERSIONS)
         version = result.get("ip_version", current["ip_version"])
-        if self.forti and version != "ipv4":
-            raise EditError("Only IPv4 policies can be edited on FortiGate.")
+        if self.forti and base is not None and "ip_version" in fields:
+            raise EditError("ip_version of an existing FortiGate policy cannot be changed. Add a policy instead.")
+        if not self.forti and {"nat", "ips_sensor"} & set(fields):
+            raise EditError("nat and ips_sensor only exist on FortiGate.")
         if "action" in fields:
             result["action"] = self.choice(fields["action"], "action", ACTIONS)
             if self.forti and result["action"] == REJECT:
@@ -222,11 +226,13 @@ class Values:
                 result[key] = self.address(fields[key], key, version)
         if "port" in fields:
             result["port"] = self.port(fields["port"], "port")
-        for key in ("log", "enabled"):
+        for key in ("log", "enabled", "nat"):
             if key in fields:
                 result[key] = bool_value(fields[key], key)
         if "description" in fields:
             result["description"] = text_value(fields["description"], "description")
+        if "ips_sensor" in fields:
+            result["ips_sensor"] = self.sensor(fields["ips_sensor"])
         merged = {**current, **result}
         if merged["port"] and ("port" in fields or "protocol" in fields) and merged["protocol"] not in WITH_PORTS:
             raise EditError('A port needs protocol tcp, udp, tcp/udp or sctp, not "%s".' % merged["protocol"])
@@ -234,6 +240,13 @@ class Values:
             for key in ("source", "destination"):
                 self.address(merged[key], key, version)
         return merged if base is None else result
+
+    def sensor(self, value: Any) -> str:
+        name = text_value(value, "ips_sensor")
+        known = [entry.name for entry in self.model.config.entries("ips sensor")] + list(_FACTORY_SENSORS)
+        if name and name not in known:
+            raise EditError('ips_sensor: no sensor "%s". Available: %s.' % (name, ", ".join(dict.fromkeys(known))))
+        return name
 
     def forward(self, data: Any, base: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         fields = known_fields(data, FORWARD_FIELDS, "forward")

@@ -97,7 +97,7 @@ def _expiry(created: _dt.datetime, days: int, targets: Sequence[Dict[str, Any]])
 
 
 def _audit_firewall(target: Target) -> AuditResult:
-    model = load_firewall(str(target.path), target.kind)
+    model = load_firewall(str(target.path), target.kind, target.vdom)
     outcomes: List[Tuple[str, str, ControlOutcome]] = []
     for control_id, outcome in analyze_firewall(model):
         for item in [e for check in outcome.checks for e in check.evidence] + [f.evidence for f in outcome.findings]:

@@ -73,6 +73,8 @@ check. `secureflow explain --rule <ID>` does the same for an application rule.
 | `FW-ADMIN-003` | critical | SSH administrative access allowed from WAN | No WAN rule reaches SSH. | CWE-284 |
 | `FW-ADMIN-004` | critical | WebGUI reachable from WAN | No WAN rule reaches the WebGUI. | CWE-284 |
 | `FW-ADMIN-005` | high | Telnet administration enabled | Administration uses HTTPS or SSH. | CWE-319 |
+| `FW-ADMIN-006` | medium | Administrator without second factor or trusted hosts | Each administrator has a second factor, a certificate or trusted hosts. | CWE-308 |
+| `FW-ADMIN-007` | medium | Weak cryptography for administration | strong-crypto is enabled and only TLS 1.2 and later are accepted. | CWE-326 |
 | `FW-RULE-001` | critical | Overly permissive WAN allow rule | WAN rules name destinations and ports. | CWE-284 |
 | `FW-RULE-002` | high | Any-to-internal network allow rule | Internal networks accept named sources and ports. | CWE-284 |
 | `FW-RULE-003` | high | Sensitive port allowed | Sensitive ports are reachable only from named management hosts. | CWE-284 |
@@ -80,6 +82,7 @@ check. `secureflow explain --rule <ID>` does the same for an application rule.
 | `FW-RULE-005` | medium | Port alias could not be resolved | Every alias resolves to ports. |  |
 | `FW-RULE-006` | high | WAN allow rule without a port restriction | WAN rules name ports. | CWE-284 |
 | `FW-RULE-007` | high | Rule never takes effect | Specific rules come before general ones. | CWE-284 |
+| `FW-RULE-008` | medium | Internet-facing policy without intrusion prevention | Published services are inspected. | CWE-693 |
 | `FW-NAT-001` | critical | Port forward to sensitive administrative port | No forward maps to an administrative port. | CWE-284 |
 | `FW-NAT-002` | medium | Port forward accepts any source | Sources are restricted where the service allows it. |  |
 | `FW-NAT-003` | medium | Port forward alias could not be resolved | Every alias resolves to ports. |  |

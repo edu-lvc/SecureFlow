@@ -65,7 +65,7 @@ def _point(address: str) -> Point:
 
 
 def _first_ip(interface: Interface, version: int) -> Optional[Point]:
-    for space, low, _high in interface.ip_set.certain:
+    for space, low, _high in interface.ip_set.certain + interface.ip6_set.certain:
         if space == version:
             return space, low
     # The run-time address of a DHCP interface has no value here, only an identity.
@@ -82,7 +82,7 @@ def _mentioned(model: Firewall) -> List[FuzzySet]:
 
 def _representative(model: Firewall, interface: Interface, version: int) -> Optional[Point]:
     """A host of the interface network that no rule names individually, when there is one."""
-    for space, low, high in interface.network.certain:
+    for space, low, high in interface.network.certain + interface.network6.certain:
         if space != version:
             continue
         own = _first_ip(interface, version)
@@ -108,7 +108,7 @@ def _internet(model: Firewall, version: int) -> Point:
 def _owner(model: Firewall, point: Point) -> Optional[Interface]:
     best: Optional[Tuple[int, Interface]] = None
     for item in model.interfaces:
-        for space, low, high in item.network.certain:
+        for space, low, high in item.network.certain + item.network6.certain:
             if space == point[0] and low <= point[1] <= high and (best is None or high - low < best[0]):
                 best = (high - low, item)
     return best[1] if best else None
@@ -189,7 +189,7 @@ def make_packet(
 
 
 def _is_own(model: Firewall, point: Point) -> bool:
-    return any(item.ip_set.contains(*point) for item in model.interfaces)
+    return any(item.ip_set.contains(*point) or item.ip6_set.contains(*point) for item in model.interfaces)
 
 
 def _all(answers: Sequence[Optional[bool]]) -> Optional[bool]:

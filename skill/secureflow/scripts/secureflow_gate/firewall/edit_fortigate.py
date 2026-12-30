@@ -27,8 +27,8 @@ def quote(value: str) -> str:
 
 
 class FortigateEditor:
-    def __init__(self, path: str, data: bytes, vendor: str = "fortigate") -> None:
-        self.path = path
+    def __init__(self, path: str, data: bytes, vdom: str = "") -> None:
+        self.path, self.vdom = path, vdom
         self.bom = data.startswith(b"\xef\xbb\xbf")
         self.seed = short_hash(data)
         self.commands: List[str] = []
@@ -46,7 +46,7 @@ class FortigateEditor:
     def _load(self, text: str) -> None:
         self.text = text
         self.newline = "\r\n" if "\r\n" in text else "\n"
-        self.model: Firewall = build_firewall(self.path, self.data, "fortigate")
+        self.model: Firewall = build_firewall(self.path, self.data, "fortigate", self.vdom)
         self.config = self.model.config
         self.values = Values(self.model)
 
@@ -73,7 +73,10 @@ class FortigateEditor:
         scopes = list(self.config.scopes())
         if shared:
             return next((scope for scope in scopes if scope.name == "global"), self.config.root)
-        return policy.parent if policy is not None and policy.parent is not None else scopes[-1]
+        if policy is not None and policy.parent is not None:
+            return policy.parent
+        # A backup names every VDOM first and configures it later.
+        return max(scopes, key=lambda scope: (scope.kind == "edit", scope.name != "global", len(scope.children)))
 
     def _section(self, name: str, shared: bool = False) -> Block:
         found = self.config.sections(name)
@@ -135,6 +138,8 @@ class FortigateEditor:
     def rule(self, rule_id: str) -> Rule:
         for rule in self.model.rules:
             if rule.id == rule_id:
+                if rule.node.parent.name == "firewall policy6":
+                    raise EditError("Policies in the old policy6 section cannot be edited. Upgrade FortiOS or change them on the unit.")
                 return rule
         raise EditError('No rule with id "%s". List them with show-firewall.' % rule_id)
 
@@ -145,7 +150,7 @@ class FortigateEditor:
         raise EditError('No port forward with id "%s". List them with show-firewall.' % forward_id)
 
     def _free_name(self, name: str) -> str:
-        used = {alias.lower() for alias in self.model.aliases} | {forward.id.lower() for forward in self.model.forwards}
+        used = {alias.name.lower() for alias in self.model.aliases.values()} | {forward.id.lower() for forward in self.model.forwards}
         candidate, number = name[:79], 2
         while candidate.lower() in used:
             candidate, number = "%s-%d" % (name[:75], number), number + 1
@@ -154,46 +159,68 @@ class FortigateEditor:
     # --- objects ---------------------------------------------------------------------
 
     def _address_lines(self, parsed: FuzzySet) -> Lines:
-        _, low, high = parsed.certain[0]
-        first, last = ipaddress.IPv4Address(low), ipaddress.IPv4Address(high)
-        networks = list(ipaddress.summarize_address_range(first, last))
+        space, low, high = parsed.certain[0]
+        kind = ipaddress.IPv6Address if space == 6 else ipaddress.IPv4Address
+        first, last = kind(low), kind(high)
+        networks = list(ipaddress.summarize_address_range(first, last))  # type: ignore[type-var]
+        if len(networks) == 1 and space == 6:
+            return ["set ip6 %s" % networks[0]]
         if len(networks) == 1:
             return ["set subnet %s %s" % (networks[0].network_address, networks[0].netmask)]
         return ["set type iprange", "set start-ip %s" % first, "set end-ip %s" % last]
 
-    def _address_object(self, text: str) -> str:
+    def _address_object(self, text: str, version: int = 4) -> str:
         """Name of an address object equal to a literal or an interface network, created if missing."""
         item = self.model.interface(text)
-        wanted = item.network if item is not None else parse_address(text)
+        wanted = (item.network6 if version == 6 else item.network) if item is not None else parse_address(text)
         if wanted is None or not wanted.certain or wanted.unknown:
-            raise EditError('The network of "%s" is not in the export; use an address object.' % text)
-        for name, alias in self.model.aliases.items():
-            if alias.store == "firewall address" and alias.type in ("ipmask", "iprange", "interface-subnet") and name.lower() != "all":
+            raise EditError('The IPv%d network of "%s" is not in the export; use an address object.' % (version, text))
+        store, suffix = ("firewall address6", "6") if version == 6 else ("firewall address", "")
+        for alias in self.model.aliases.values():
+            name = alias.name
+            if alias.store == store and alias.type in ("ipmask", "ipprefix", "iprange", "interface-subnet") and name.lower() != "all":
                 probe = parse_address(alias.values[0]) if alias.values else None
                 if probe is not None and probe.certain == wanted.certain:
                     return name
         if item is not None:
-            name = "net-" + item.name
+            name = "net%s-%s" % (suffix, item.name)
         else:
-            name = ("host-" if wanted.certain[0][1] == wanted.certain[0][2] else "net-") + text.replace("/", "_")
+            name = ("host-" if wanted.certain[0][1] == wanted.certain[0][2] else "net%s-" % suffix) + re.sub(r"[/:]", "_", text)
         name = self._free_name(name)
-        self._add_entry("firewall address", name, self._address_lines(wanted))
+        self._add_entry(store, name, self._address_lines(wanted))
         return name
 
-    def _address_setting(self, side: str, spec: str) -> Dict[str, Optional[str]]:
+    def _address_settings(self, side: str, spec: str, versions: Sequence[int]) -> Dict[str, Optional[str]]:
+        result: Dict[str, Optional[str]] = {}
+        for version in versions:
+            result.update(self._address_setting(side, spec, version))
+        return result
+
+    def _address_setting(self, side: str, spec: str, version: int) -> Dict[str, Optional[str]]:
         negated, body = spec.startswith("!"), spec.lstrip("!")
+        if negated and version == 6:
+            raise EditError("Negated addresses are not supported in IPv6 policies. Add a separate policy for the exception.")
         if body == ANY:
             name = "all"
         elif body in self.model.aliases or any(forward.id == body for forward in self.model.forwards):
-            name = body
+            name = self._of_version(body, version)
         else:
-            name = self._address_object(body)
-        result: Dict[str, Optional[str]] = {side: quote(name)}
+            name = self._address_object(body, version)
+        result: Dict[str, Optional[str]] = {side + ("6" if version == 6 else ""): quote(name)}
         if negated:
             result[side + "-negate"] = "enable"
         return result
 
-    def _service_object(self, protocol: str, port: str) -> str:
+    def _of_version(self, name: str, version: int) -> str:
+        """The FortiOS name of an object, checked against the IP version of the policy."""
+        found = [alias for key in (name, "ipv6:" + name) for alias in [self.model.aliases.get(key)] if alias is not None]
+        if found and not any(alias.store.endswith("6") == (version == 6) for alias in found):
+            raise EditError('"%s" is an IPv%d object, but the policy is for IPv%d.' % (name, 10 - version, version))
+        if not found and version == 6:
+            raise EditError('"%s" is a published IPv4 address and cannot be used in an IPv6 policy.' % name)
+        return found[0].name if found else name
+
+    def _service_object(self, protocol: str, port: str, versions: Sequence[int] = (4,)) -> str:
         if protocol == ANY:
             return "ALL"
         if port and port in self.model.aliases:
@@ -203,20 +230,23 @@ class FortigateEditor:
             wanted = {name: port for name in protocol.split("/")}
         elif protocol in ("tcp", "udp", "tcp/udp", "sctp"):
             wanted = {name: "1-65535" for name in protocol.split("/")}
+        ping = "ICMP6" if tuple(versions) == (6,) else "ICMP"
+        if protocol == "icmp" and len(versions) > 1:
+            raise EditError("ICMP differs between IPv4 and IPv6. Add one policy for each version.")
         for block in self.config.entries("firewall service custom"):
             kind = block.get("protocol", "TCP/UDP/SCTP").upper()
             if wanted and kind == "TCP/UDP/SCTP" and not block.get("fqdn") and block.get("iprange") in ("", "0.0.0.0"):
                 if {n: block.get(n + "-portrange") for n in ("tcp", "udp", "sctp") if block.get(n + "-portrange")} == wanted:
                     return block.name
-            if protocol == "icmp" and kind == "ICMP" and "icmptype" not in block.settings:
+            if protocol == "icmp" and kind == ping and "icmptype" not in block.settings:
                 return block.name
             if protocol in _IP_NUMBERS and kind == "IP" and block.get("protocol-number") == _IP_NUMBERS[protocol]:
                 return block.name
-        name = self._free_name("svc-%s%s" % (protocol.replace("/", "-"), "-" + port if port else ""))
+        name = self._free_name("svc-%s%s" % (ping.lower() if protocol == "icmp" else protocol.replace("/", "-"), "-" + port if port else ""))
         if wanted:
             lines = ["set %s-portrange %s" % item for item in wanted.items()]
         elif protocol == "icmp":
-            lines = ["set protocol ICMP"]
+            lines = ["set protocol " + ping]
         else:
             lines = ["set protocol IP", "set protocol-number %s" % _IP_NUMBERS[protocol]]
         self._add_entry("firewall service custom", name, lines)
@@ -249,22 +279,38 @@ class FortigateEditor:
         for key in ("before", "after"):
             if key in position:
                 return self.rule(position[key]), key == "before"
-        if not self.model.rules:
+        rules = self._policies()
+        if not rules:
             return None, False
-        return (self.model.rules[0], True) if position["at"] == "first" else (self.model.rules[-1], False)
+        return (rules[0], True) if position["at"] == "first" else (rules[-1], False)
 
     def _ordered(self) -> None:
         if any(block.moves for block in self.config.sections("firewall policy")):
             raise EditError("This file contains move statements. Export the current configuration and edit that instead.")
+
+    @staticmethod
+    def _options(fields: Dict[str, Any]) -> Dict[str, Optional[str]]:
+        result: Dict[str, Optional[str]] = {}
+        if "nat" in fields:
+            result["nat"] = "enable" if fields["nat"] else None
+        if fields.get("ips_sensor"):
+            result.update({"utm-status": "enable", "ips-sensor": quote(fields["ips_sensor"])})
+        elif "ips_sensor" in fields:
+            result["ips-sensor"] = None
+        return result
+
+    def _policies(self) -> List[Rule]:
+        return [rule for rule in self.model.rules if rule.node.parent.name == "firewall policy"]
 
     def add_rule(self, spec: Dict[str, Any], position: Position) -> str:
         self._ordered()
         if spec["direction"] != "in":
             raise EditError("FortiGate policies have no direction; use interface and to_interface.")
         self._check_service(spec["protocol"], spec["port"])
-        source = self._address_setting("srcaddr", spec["source"])
-        destination = self._address_setting("dstaddr", spec["destination"])
-        service = self._service_object(spec["protocol"], spec["port"])
+        versions = {"ipv4": (4,), "ipv6": (6,)}.get(spec["ip_version"], (4, 6))
+        source = self._address_settings("srcaddr", spec["source"], versions)
+        destination = self._address_settings("dstaddr", spec["destination"], versions)
+        service = self._service_object(spec["protocol"], spec["port"], versions)
         settings: Dict[str, Optional[str]] = {
             **({key: value for key, value in self._labels(spec["description"]).items() if key == "name"} if spec["description"] else {}),
             "srcintf": " ".join(quote(name) for name in spec["interface"].split(",")),
@@ -273,14 +319,15 @@ class FortigateEditor:
             **source, **destination, "schedule": quote("always"), "service": quote(service),
             "logtraffic": "all" if spec["log"] else "utm" if spec["action"] == PASS else "disable",
         }
+        settings.update({name: value for name, value in self._options(spec).items() if value is not None})
         if spec["description"]:
             settings.update({k: v for k, v in self._labels(spec["description"]).items() if k == "comments"})
         if not spec["enabled"]:
             settings["status"] = "disable"
-        numbers = [int(rule.id) for rule in self.model.rules if rule.id.isdigit()]
+        numbers = [int(rule.id) for rule in self._policies() if rule.id.isdigit()]
         name = str(max(numbers + [0]) + 1)
         neighbour, before = self._anchor(position)
-        last = neighbour is None or (not before and neighbour is self.model.rules[-1])
+        last = neighbour is None or (not before and neighbour is self._policies()[-1])
         node = neighbour.node if neighbour is not None else None
         self._add_entry(
             "firewall policy", name, ["set %s %s" % item for item in settings.items()],
@@ -295,6 +342,7 @@ class FortigateEditor:
 
     def update_rule(self, rule_id: str, changes: Dict[str, Any]) -> str:
         rule = self.rule(rule_id)
+        versions = tuple(sorted(rule.versions))
         settings: Dict[str, Optional[str]] = {}
         for key, tag in (("interface", "srcintf"), ("to_interface", "dstintf")):
             if key in changes:
@@ -303,14 +351,15 @@ class FortigateEditor:
             if key in changes:
                 if self.rule(rule_id).node.get(tag + "-negate") == "enable":
                     settings[tag + "-negate"] = None
-                settings.update(self._address_setting(tag, changes[key]))
+                settings.update(self._address_settings(tag, changes[key], versions))
         if "protocol" in changes or "port" in changes:
             protocol = changes.get("protocol", rule.protocol)
             port = changes.get("port", rule.port if "protocol" not in changes or rule.port in self.model.aliases else "")
             if protocol not in ("tcp", "udp", "tcp/udp", "sctp") and "port" in changes and port:
                 raise EditError("Give protocol and port together to change the service of this policy.")
             self._check_service(protocol, port)
-            settings["service"] = quote(self._service_object(protocol, port))
+            settings["service"] = quote(self._service_object(protocol, port, versions))
+        settings.update(self._options(changes))
         if "action" in changes:
             settings["action"] = "accept" if changes["action"] == PASS else "deny"
         if "log" in changes:
@@ -350,13 +399,23 @@ class FortigateEditor:
             raise EditError("description: FortiOS does not accept the characters < > ( ) # \" ' here.")
         return ["set comment " + quote(text)] if text else []
 
-    def _member(self, value: str) -> str:
+    def _version(self, values: Sequence[str]) -> int:
+        """IP version shared by all members of an address alias."""
+        versions = set()
+        for value in values:
+            alias, parsed = self.model.aliases.get(value), parse_address(value)
+            if alias is None and parsed is None:
+                raise EditError('values: "%s" is not an IP address or network.' % value)
+            versions.add((6 if alias.store.endswith("6") else 4) if alias is not None else parsed.certain[0][0] if parsed else 4)
+        if len(versions) != 1:
+            raise EditError("values: an address alias holds one IP version. Create one alias for each version.")
+        return versions.pop()
+
+    def _member(self, value: str, version: int) -> str:
         if value in self.model.aliases:
-            return value
-        if parse_address(value) is None:
-            raise EditError('values: "%s" is not an IPv4 address or network.' % value)
-        self.values.literal(value, "values")
-        return self._address_object(value)
+            return self._of_version(value, version)
+        self.values.literal(value, "values", "ipv%d" % version)
+        return self._address_object(value, version)
 
     def _port_lines(self, values: List[str]) -> Lines:
         if any(parse_ports(value) is None for value in values):
@@ -366,27 +425,31 @@ class FortigateEditor:
 
     def add_alias(self, name: str, kind: str, values: List[str], description: str) -> None:
         comment = self._comment(description)
+        version = 4 if kind == "port" else self._version(values)
+        suffix = "6" if version == 6 else ""
         if kind == "port":
             self._add_entry("firewall service custom", name, self._port_lines(values) + comment)
         elif len(values) == 1 and values[0] not in self.model.aliases:
-            self.values.literal(values[0], "values")
+            self.values.literal(values[0], "values", "ipv%d" % version)
             parsed = parse_address(values[0])
             assert parsed is not None
-            self._add_entry("firewall address", name, self._address_lines(parsed) + comment)
+            self._add_entry("firewall address" + suffix, name, self._address_lines(parsed) + comment)
         else:
-            members = [self._member(value) for value in values]
-            self._add_entry("firewall addrgrp", name, ["set member " + " ".join(quote(m) for m in dict.fromkeys(members))] + comment)
+            members = [self._member(value, version) for value in values]
+            self._add_entry("firewall addrgrp" + suffix, name, ["set member " + " ".join(quote(m) for m in dict.fromkeys(members))] + comment)
 
     def update_alias(self, name: str, values: Optional[List[str]], description: Optional[str]) -> None:
         alias = self._alias(name)
         settings: Dict[str, Optional[str]] = {}
         if values is not None:
+            version = 6 if alias.store.endswith("6") else 4
             if alias.type == "group":
-                settings["member"] = " ".join(quote(m) for m in dict.fromkeys(self._member(value) for value in values))
-            elif alias.store == "firewall address" and alias.type == "ipmask" and len(values) == 1:
-                parsed = parse_address(self.values.literal(values[0], "values"))
+                settings["member"] = " ".join(quote(m) for m in dict.fromkeys(self._member(value, version) for value in values))
+            elif alias.type in ("ipmask", "ipprefix") and len(values) == 1:
+                parsed = parse_address(self.values.literal(values[0], "values", "ipv%d" % version))
                 assert parsed is not None
-                settings["subnet"] = self._address_lines(parsed)[0][len("set subnet ") :]
+                _, tag, text = self._address_lines(parsed)[0].split(" ", 2)
+                settings[tag] = text
             elif alias.type == "service":
                 current = [n for n in ("tcp", "udp", "sctp") if alias.node.get(n + "-portrange")]
                 self._port_lines(values)
@@ -427,7 +490,7 @@ class FortigateEditor:
         if spec["filter_rule"]:
             self.add_rule(
                 {
-                    "action": PASS, "interface": interface, "to_interface": spec["to_interface"], "direction": "in",
+                    "action": PASS, "ip_version": "ipv4", "interface": interface, "to_interface": spec["to_interface"], "direction": "in",
                     "protocol": spec["protocol"], "source": spec["source"], "destination": name, "port": spec["local_port"],
                     "log": True, "enabled": spec["enabled"], "description": spec["description"] or name,
                 },
@@ -502,7 +565,8 @@ class FortigateEditor:
         for service in services:
             if service not in MANAGEMENT:
                 raise EditError('"%s" is not an administrative service. Use: %s.' % (service, ", ".join(MANAGEMENT)))
-        node = self._entry("system interface", interface)
+        item = self.model.interface(interface)
+        node = item.node if item is not None else self._entry("system interface", interface)
         self._change(node, {"allowaccess": " ".join(services) if services else None}, "system interface")
 
 

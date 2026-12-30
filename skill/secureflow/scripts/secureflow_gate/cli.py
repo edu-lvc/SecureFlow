@@ -7,7 +7,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from . import POLICY_SCHEMA, __version__
 from .claims import ClaimsError
@@ -251,8 +251,11 @@ def _print_firewall_summary(report: Dict[str, Any]) -> None:
     applied = report.get("applied_changes", [])
     if applied:
         applied_count = sum(1 for c in applied if c.get("status") == "applied")
-        skipped_count = len(applied) - applied_count
-        print("Applied changes: %d, skipped: %d" % (applied_count, skipped_count))
+        manual_count = sum(1 for c in applied if c.get("status") == "manual")
+        print(
+            "Applied changes: %d, manual: %d, skipped: %d"
+            % (applied_count, manual_count, len(applied) - applied_count - manual_count)
+        )
 
 
 def _cmd_audit_firewall(args: argparse.Namespace) -> int:
@@ -285,7 +288,15 @@ def _cmd_plan_firewall(args: argparse.Namespace) -> int:
         write_firewall_markdown(report, args.markdown)
     if args.changes:
         Path(args.changes).write_text(
-            json.dumps({"schema_version": "secureflow.firewall.changes/v1", "changes": proposed}, indent=2) + "\n",
+            json.dumps(
+                {
+                    "schema_version": "secureflow.firewall.changes/v1",
+                    "config_sha256": config.sha256,
+                    "changes": proposed,
+                },
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
         print("Proposed changes: %s" % Path(args.changes).resolve())
@@ -305,12 +316,19 @@ def _cmd_apply_firewall(args: argparse.Namespace) -> int:
         )
 
     if args.plan:
-        from .firewall.changes import Change
+        from .firewall.changes import change_from_dict
 
         data = json.loads(Path(args.plan).read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.get("schema_version") != "secureflow.firewall.changes/v1":
             raise GateError("Changes file schema_version must be secureflow.firewall.changes/v1")
-        changes = [Change(**entry) for entry in data.get("changes", [])]
+        # Planned changes address elements by position, so they are only valid for the
+        # exact file that was reviewed.
+        if data.get("config_sha256") != parse_pfsense(args.config).sha256:
+            raise GateError("The plan was made for a different configuration. Run plan-firewall again.")
+        entries = data.get("changes", [])
+        if not isinstance(entries, list):
+            raise GateError("Changes file must contain a list of changes")
+        changes = [change_from_dict(entry) for entry in entries]
     else:
         _, _, changes = audit_and_plan(args.config)
 
@@ -387,7 +405,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     verify = subparsers.add_parser("verify-report", help="Verify report hash, file hashes, and inventory.")
     verify.add_argument("--report", required=True, help="Report JSON path.")
-    verify.add_argument("--root", help="Override the scan root stored in the report.")
+    verify.add_argument(
+        "--root", help="Override the scan root (or firewall configuration path) stored in the report."
+    )
     verify.set_defaults(func=_cmd_verify)
 
     explain = subparsers.add_parser("explain", help="Print a rule definition as JSON.")

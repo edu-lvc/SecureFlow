@@ -24,7 +24,7 @@ class ChangeError(FirewallError):
 
 @dataclass
 class Change:
-    action: str  # set_text, set_attribute, append, remove
+    action: str  # one of _ACTIONS
     xpath: str
     description: str
     value: str = ""
@@ -42,148 +42,105 @@ class Change:
         }
 
 
-def _parent_map(root: ET.Element) -> Dict[ET.Element, Optional[ET.Element]]:
-    mapping: Dict[ET.Element, Optional[ET.Element]] = {root: None}
-    for parent in root.iter():
-        for child in parent:
-            mapping[child] = parent
-    return mapping
+_ACTIONS = ("set_text", "append", "disable", "remove", "manual")
+_CHANGE_FIELDS = ("action", "xpath", "description", "value", "attribute", "rationale")
+_NTP_SERVERS = "0.pool.ntp.org 1.pool.ntp.org"
+
+# Rules that expose a service are disabled in place instead of removed: the change is
+# reversible from the pfSense UI and keeps the original definition for review.
+_DISABLE_RULES = {
+    "FW-ADMIN-003": "Disable the WAN rule that reaches SSH on the firewall.",
+    "FW-ADMIN-004": "Disable the WAN rule that reaches the WebGUI.",
+    "FW-RULE-001": "Disable the overly permissive WAN allow rule.",
+    "FW-RULE-002": "Disable the any-to-internal allow rule.",
+    "FW-RULE-003": "Disable the rule exposing a sensitive administrative port.",
+    "FW-RULE-006": "Disable the WAN allow rule that has no port restriction.",
+    "FW-NAT-001": "Disable the port forward to a sensitive administrative port.",
+}
 
 
-def _element_index_path(root: ET.Element, element: ET.Element) -> str:
-    parents = _parent_map(root)
-    parts: List[str] = []
-    node: Optional[ET.Element] = element
-    while node is not None and node != root:
-        parent = parents.get(node)
-        if parent is None:
-            break
-        index = 1
-        for sibling in parent:
-            if sibling is node:
-                break
-            if sibling.tag == node.tag:
-                index += 1
-        parts.append("%s[%d]" % (node.tag, index))
-        node = parent
-    parts.reverse()
-    return "./" + "/".join(parts)
+def change_from_dict(entry: Any) -> Change:
+    """Build a Change from untrusted JSON."""
+    if not isinstance(entry, dict):
+        raise ChangeError("Each planned change must be an object.")
+    unknown = sorted(set(entry) - set(_CHANGE_FIELDS))
+    if unknown:
+        raise ChangeError("Planned change has unknown fields: %s" % ", ".join(unknown))
+    values = {key: entry.get(key, "") for key in _CHANGE_FIELDS}
+    if not all(isinstance(value, str) for value in values.values()):
+        raise ChangeError("Planned change fields must be strings.")
+    if values["action"] not in _ACTIONS or not values["xpath"]:
+        raise ChangeError("Planned change needs an xpath and one of these actions: %s" % ", ".join(_ACTIONS))
+    return Change(**values)
 
 
-def _finding_to_change(config: FirewallConfig, finding: Any) -> Optional[Change]:
+def _finding_to_changes(config: FirewallConfig, finding: Any) -> List[Change]:
     rule_id = finding.rule_id
-    evidence = finding.evidence
-    xpath = evidence.path  # We store the absolute path in evidence.path currently.
-    # Evidence path is the file path, not an XPath. Derive an XPath from the element when possible.
-    # The original element is not kept in Finding; plan generation is therefore heuristic.
-    # For robust planning we map rule IDs to known configuration locations.
-    # Context-aware findings must not auto-generate destructive changes:
+    rationale = finding.remediation
+    # Context-aware findings must not auto-generate disruptive changes:
     # low/medium sensitive-port findings describe legitimate internal access.
     if rule_id == "FW-RULE-003" and finding.severity not in ("critical", "high"):
-        return None
-    if rule_id == "FW-LOG-003":
-        if config.find("./ntp/timeservers") is not None:
-            return Change(
+        return []
+    if rule_id in _DISABLE_RULES:
+        return [
+            Change(action="disable", xpath=locator, description=_DISABLE_RULES[rule_id], rationale=rationale)
+            for locator in finding.locators
+        ]
+    if rule_id == "FW-ADMIN-001":
+        return [
+            Change(
                 action="set_text",
-                xpath="./ntp/timeservers",
-                value="0.pool.ntp.org 1.pool.ntp.org",
-                description="Configure NTP time servers.",
-                rationale=finding.remediation,
+                xpath="./system/webgui/protocol",
+                value="https",
+                description="Change WebGUI protocol to HTTPS.",
+                rationale=rationale,
             )
-        if config.find("./system/timeservers") is not None:
-            return Change(
+        ]
+    if rule_id == "FW-VPN-001":
+        return [
+            Change(
                 action="set_text",
-                xpath="./system/timeservers",
-                value="0.pool.ntp.org 1.pool.ntp.org",
-                description="Configure NTP time servers under <system> (pfSense >= 24.0).",
-                rationale=finding.remediation,
+                xpath=locator + "/mode",
+                value="main",
+                description="Change IPsec phase 1 mode from aggressive to main. The remote peer must match.",
+                rationale=rationale,
             )
-    if rule_id == "FW-LOG-004":
-        # pfSense >= 24.0 keeps time servers under <system>.
-        if config.find("./system/timeservers") is not None:
-            return Change(
-                action="set_text",
-                xpath="./system/timeservers",
-                value="0.pool.ntp.org 1.pool.ntp.org",
-                description="Configure NTP time servers under <system> (pfSense >= 24.0).",
-                rationale=finding.remediation,
+            for locator in finding.locators
+        ]
+    if rule_id == "FW-LOG-001":
+        return [
+            Change(
+                action="manual",
+                xpath="./syslog/remoteserver",
+                description="Set the address of your log collector in Status > System Logs > Settings.",
+                rationale=rationale,
             )
-        if config.find("system") is not None:
-            return Change(
+        ]
+    if rule_id in ("FW-LOG-003", "FW-LOG-004"):
+        for xpath in ("./ntp/timeservers", "./system/timeservers"):
+            if config.find(xpath) is not None:
+                return [
+                    Change(
+                        action="set_text",
+                        xpath=xpath,
+                        value=_NTP_SERVERS,
+                        description="Configure NTP time servers.",
+                        rationale=rationale,
+                    )
+                ]
+        parent = "./system" if config.find("system") is not None else "."
+        return [
+            Change(
                 action="append",
-                xpath="./system",
-                value="<timeservers>0.pool.ntp.org 1.pool.ntp.org</timeservers>",
-                description="Configure NTP time servers under <system> (pfSense >= 24.0).",
-                rationale=finding.remediation,
+                xpath=parent,
+                value="<timeservers>%s</timeservers>" % _NTP_SERVERS
+                if parent != "."
+                else "<ntp><timeservers>%s</timeservers></ntp>" % _NTP_SERVERS,
+                description="Configure NTP time servers.",
+                rationale=rationale,
             )
-    mapping: Dict[str, Dict[str, Any]] = {
-        "FW-ADMIN-001": {
-            "action": "set_text",
-            "xpath": "./system/webgui/protocol",
-            "value": "https",
-            "description": "Change WebGUI protocol to HTTPS.",
-        },
-        "FW-ADMIN-003": {
-            "action": "remove",
-            "xpath": "./filter/rule[interface='wan' and (dstport='22' or dstport='any') and type='pass']",
-            "description": "Remove or restrict the WAN SSH allow rule.",
-        },
-        "FW-RULE-001": {
-            "action": "remove",
-            "xpath": "./filter/rule[interface='wan' and type='pass' and protocol='any']",
-            "description": "Remove the overly permissive WAN allow rule.",
-        },
-        "FW-RULE-002": {
-            "action": "remove",
-            "xpath": "./filter/rule[type='pass' and protocol='any']",
-            "description": "Remove or restrict the any-to-internal allow rule.",
-        },
-        "FW-RULE-003": {
-            "action": "remove",
-            "xpath": "./filter/rule[type='pass' and dstport]/descr",
-            "description": "Remove or restrict the rule exposing a sensitive administrative port.",
-        },
-        "FW-NAT-001": {
-            "action": "remove",
-            "xpath": "./nat/rule[local-port]/descr",
-            "description": "Remove the port forward to a sensitive administrative port.",
-        },
-        "FW-LOG-001": {
-            "action": "set_text",
-            "xpath": "./syslog/remoteserver",
-            "value": "SET_YOUR_SIEM_IP",
-            "description": "Configure a remote syslog server (replace placeholder with real collector).",
-        },
-        "FW-LOG-003": {
-            "action": "set_text",
-            "xpath": "./ntp/timeservers",
-            "value": "0.pool.ntp.org 1.pool.ntp.org",
-            "description": "Configure NTP time servers.",
-        },
-        "FW-LOG-004": {
-            "action": "append",
-            "xpath": ".",
-            "value": "<ntp><timeservers>0.pool.ntp.org 1.pool.ntp.org</timeservers><enabled>enabled</enabled></ntp>",
-            "description": "Add NTP configuration with reliable time servers.",
-        },
-        "FW-VPN-001": {
-            "action": "set_text",
-            "xpath": "./ipsec/phase1/mode",
-            "value": "main",
-            "description": "Change IPsec phase 1 mode from aggressive to main.",
-        },
-    }
-    if rule_id not in mapping:
-        return None
-    data = mapping[rule_id]
-    return Change(
-        action=data["action"],
-        xpath=data["xpath"],
-        description=data["description"],
-        value=data.get("value", ""),
-        attribute=data.get("attribute", ""),
-        rationale=finding.remediation,
-    )
+        ]
+    return []
 
 
 def plan_changes(config: FirewallConfig, outcomes: List[Tuple[str, Any]]) -> List[Change]:
@@ -192,24 +149,23 @@ def plan_changes(config: FirewallConfig, outcomes: List[Tuple[str, Any]]) -> Lis
     seen: set = set()
     for _control_id, outcome in outcomes:
         for finding in outcome.findings:
-            change = _finding_to_change(config, finding)
-            if change is None:
-                continue
-            key = (change.action, change.xpath, change.value)
-            if key in seen:
-                continue
-            seen.add(key)
-            changes.append(change)
+            for change in _finding_to_changes(config, finding):
+                key = (change.action, change.xpath, change.value)
+                if key in seen:
+                    continue
+                seen.add(key)
+                changes.append(change)
     return changes
 
 
 def _find_element(root: ET.Element, xpath: str) -> Optional[ET.Element]:
-    # ElementTree supports limited XPath. For the simple xpaths we generate this is enough.
+    if xpath == ".":
+        return root
     if not xpath.startswith("./"):
-        xpath = "." + xpath
+        xpath = "./" + xpath.lstrip("/")
     try:
         return root.find(xpath)
-    except SyntaxError:
+    except (SyntaxError, KeyError):
         return None
 
 
@@ -243,19 +199,30 @@ def apply_changes(
     if not config_path.is_file():
         raise ChangeError("Input configuration not found: %s" % input_path)
 
+    if out_path.resolve() == config_path.resolve():
+        raise ChangeError("Refusing to overwrite the input configuration: %s" % input_path)
+    # Parse with the auditor's own checks before anything is written.
+    root = parse_pfsense(input_path).root
+
     if backup_path:
         backup_target = Path(backup_path)
     else:
         backup_target = out_path.with_suffix(out_path.suffix + ".bak")
+    if backup_target.resolve() == config_path.resolve():
+        raise ChangeError("Backup path must differ from the input configuration.")
     backup_target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(str(config_path), str(backup_target))
 
-    text = config_path.read_text(encoding="utf-8", errors="replace")
-    root = ET.fromstring(text)
     applied: List[Dict[str, Any]] = []
 
-    for change in changes:
-        element = _find_element(root, change.xpath)
+    # Resolve every target first so that appends and removals cannot shift positions.
+    resolved = [(change, _find_element(root, change.xpath)) for change in changes]
+    for change, element in resolved:
+        if change.action == "manual":
+            applied.append(
+                {**change.to_dict(), "status": "manual", "reason": "Needs a site-specific value; not applied."}
+            )
+            continue
         if element is None and change.action != "append":
             applied.append(
                 {
@@ -268,10 +235,11 @@ def apply_changes(
 
         if change.action == "set_text":
             element.text = change.value
-        elif change.action == "set_attribute":
-            element.attrib[change.attribute] = change.value
+        elif change.action == "disable":
+            if element.find("disabled") is None:
+                ET.SubElement(element, "disabled")
         elif change.action == "append":
-            parent = _find_element(root, change.xpath) if change.xpath != "." else root
+            parent = element
             if parent is None:
                 applied.append({**change.to_dict(), "status": "skipped", "reason": "Parent not found."})
                 continue

@@ -10,22 +10,19 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from .. import __version__
+from .. import FIREWALL_REPORT_SCHEMA, __version__
 from ..model import ControlOutcome, Finding, Status, worst_status
 from ..report import canonical_json, finalize_report
 from .model import FirewallConfig
 
 
-FIREWALL_REPORT_SCHEMA = "secureflow.firewall.report/v1"
-
-
 _LIMITATIONS = [
     "Static XML analysis only. The auditor does not connect to a live firewall or execute remote commands.",
     "Only pfSense XML configuration exports are deeply implemented. Other vendors need vendor-specific parsers.",
-    "Rule conflict detection is based on simple field matching; complex aliases, schedules and floating rules may not be evaluated.",
-    "Administration exposure on non-WAN interfaces is not assessed beyond rule inspection.",
+    "Rule conflict detection is based on simple field matching. Address aliases, schedules and floating-rule precedence are not evaluated.",
+    "Port aliases and ranges are resolved from the export; URL-table aliases are reported as UNVERIFIED.",
     "VPN cryptographic details are not parsed beyond phase-1 mode and OpenVPN topology.",
     "IPv6 firewall posture is inferred from interface and rule presence, not proven.",
     "Report hashes are tamper-evident but not cryptographically signed.",

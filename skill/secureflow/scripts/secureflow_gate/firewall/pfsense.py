@@ -6,10 +6,11 @@ adapters; this module never connects to a live device.
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from ..model import Check, ControlOutcome, Evidence, Finding, Status
 from .model import ConfigParseError, FirewallConfig, FirewallError, redact_config_snippet
@@ -41,6 +42,11 @@ class _Rule:
     dst_port: str
     description: str
     disabled: bool
+    interfaces: Tuple[str, ...] = ()
+
+    def covers(self, name: str) -> bool:
+        """Whether the rule applies to an interface; floating rules can list several."""
+        return name in self.interfaces or "any" in self.interfaces
 
 
 @dataclass
@@ -66,7 +72,10 @@ def parse_pfsense(path: str) -> FirewallConfig:
     config_path = Path(path)
     if not config_path.is_file():
         raise FirewallError("Configuration file not found: %s" % path)
-    text = config_path.read_text(encoding="utf-8", errors="replace")
+    data = config_path.read_bytes()
+    text = data.decode("utf-8-sig", errors="replace")
+    if re.search(r"<!DOCTYPE|<!ENTITY", text, re.IGNORECASE):
+        raise PfSenseParseError("DOCTYPE and entity declarations are not accepted in %s" % path)
     try:
         root = ET.fromstring(text)
     except ET.ParseError as exc:
@@ -74,7 +83,7 @@ def parse_pfsense(path: str) -> FirewallConfig:
     if root.tag != "pfsense":
         raise PfSenseParseError("Root element is not <pfsense>: %s" % root.tag)
     version = root.findtext("version")
-    return FirewallConfig(path=path, text=text, root=root, vendor="pfsense", version=version)
+    return FirewallConfig(path=path, text=text, root=root, vendor="pfsense", version=version, data=data)
 
 
 def _element_text(element: Optional[ET.Element], default: str = "") -> str:
@@ -92,16 +101,71 @@ def _bool_element(element: Optional[ET.Element]) -> bool:
 
 
 def _address_spec(element: Optional[ET.Element]) -> str:
+    """Normalize an address block. Negated specs are returned as ``!<address>``."""
     if element is None:
         return ""
+    prefix = "!" if element.find("not") is not None else ""
     for child in element:
         if child.tag == "any":
             return "any"
         if child.tag in ("network", "thisfirewall"):
-            return child.text or child.tag
+            return prefix + (child.text or child.tag)
         if child.tag == "address":
-            return child.text or "address"
+            return prefix + (child.text or "address")
     return ""
+
+
+def _source_spec(element: Optional[ET.Element]) -> str:
+    """Like :func:`_address_spec`; "everyone except X" is exposure to any source."""
+    spec = _address_spec(element)
+    return "any" if spec.startswith("!") else spec
+
+
+PortRanges = List[Tuple[int, int]]
+_ALL_PORTS: PortRanges = [(1, 65535)]
+
+
+def _port_aliases(config: FirewallConfig) -> Dict[str, str]:
+    return {
+        _element_text(alias.find("name")): _element_text(alias.find("address"))
+        for alias in config.findall("./aliases/alias")
+        if _element_text(alias.find("type")).lower() == "port"
+    }
+
+
+def _resolve_ports(
+    spec: str, aliases: Dict[str, str], seen: Tuple[str, ...] = ()
+) -> Tuple[PortRanges, List[str]]:
+    """Expand a port spec into ranges; also return names that could not be resolved."""
+    if spec in ("", "any"):
+        return list(_ALL_PORTS), []
+    ranges: PortRanges = []
+    unresolved: List[str] = []
+    for token in spec.split():
+        match = re.match(r"^(\d+)(?:[-:](\d+))?$", token)
+        if match:
+            low = int(match.group(1))
+            high = int(match.group(2) or low)
+            ranges.append((min(low, high), max(low, high)))
+        elif token in aliases and aliases[token] and token not in seen:
+            nested, missing = _resolve_ports(aliases[token], aliases, seen + (token,))
+            ranges.extend(nested)
+            unresolved.extend(missing)
+        else:
+            unresolved.append(token)
+    return ranges, unresolved
+
+
+def _covers_port(ranges: PortRanges, port: str) -> bool:
+    return port.isdigit() and any(low <= int(port) <= high for low, high in ranges)
+
+
+def _sensitive_ports_in(ranges: PortRanges) -> List[str]:
+    return sorted((port for port in _SENSITIVE_PORTS if _covers_port(ranges, port)), key=int)
+
+
+def _describe_ports(spec: str, hits: List[str]) -> str:
+    return spec if spec in hits else "%s (includes %s)" % (spec, ", ".join(hits))
 
 
 def _port_spec(element: Optional[ET.Element]) -> str:
@@ -119,7 +183,15 @@ def _port_spec(element: Optional[ET.Element]) -> str:
 
 
 def _is_disabled(rule_elem: ET.Element) -> bool:
-    return _bool_element(rule_elem.find("disabled"))
+    # pfSense tests the presence of the element, not its text.
+    return rule_elem.find("disabled") is not None
+
+
+def _interface_list(rule_elem: ET.Element) -> Tuple[str, ...]:
+    names = _element_text(rule_elem.find("interface")).lower()
+    if not names and rule_elem.find("floating") is not None:
+        return ("any",)
+    return tuple(name.strip() for name in names.split(",") if name.strip())
 
 
 def _parse_filter_rules(config: FirewallConfig) -> List[_Rule]:
@@ -129,10 +201,11 @@ def _parse_filter_rules(config: FirewallConfig) -> List[_Rule]:
             _Rule(
                 element=elem,
                 interface=_element_text(elem.find("interface")).lower(),
+                interfaces=_interface_list(elem),
                 action=_element_text(elem.find("type"), "pass").lower(),
                 protocol=_element_text(elem.find("protocol"), "any").lower(),
                 ipprotocol=_element_text(elem.find("ipprotocol"), "inet").lower(),
-                source=_address_spec(elem.find("source")),
+                source=_source_spec(elem.find("source")),
                 destination=_address_spec(elem.find("destination")),
                 src_port=_port_spec(elem.find("source")),
                 dst_port=_port_spec(elem.find("destination")),
@@ -146,6 +219,8 @@ def _parse_filter_rules(config: FirewallConfig) -> List[_Rule]:
 def _parse_port_forwards(config: FirewallConfig) -> List[_PortForward]:
     forwards: List[_PortForward] = []
     for elem in config.findall("./nat/rule"):
+        if _is_disabled(elem):
+            continue
         forwards.append(
             _PortForward(
                 element=elem,
@@ -154,7 +229,7 @@ def _parse_port_forwards(config: FirewallConfig) -> List[_PortForward]:
                 target=_element_text(elem.find("target")),
                 local_port=_element_text(elem.find("local-port")),
                 external_port=_port_spec(elem.find("destination")),
-                source=_address_spec(elem.find("source")),
+                source=_source_spec(elem.find("source")),
                 description=_element_text(elem.find("descr")),
             )
         )
@@ -195,7 +270,7 @@ def _webgui_port(config: FirewallConfig) -> str:
     webgui = config.find("./system/webgui")
     if webgui is None:
         return "443"
-    return _element_text(webgui.find("port"), "443")
+    return _element_text(webgui.find("port"), "80" if _webgui_protocol(config) == "http" else "443")
 
 
 def _ssh_enabled(config: FirewallConfig) -> bool:
@@ -222,6 +297,7 @@ def _add_finding(
     message: str,
     remediation: str,
     evidence: Evidence,
+    targets: Sequence[ET.Element] = (),
 ) -> None:
     evidence.snippet = redact_config_snippet(evidence.snippet)
     finding = Finding(
@@ -237,6 +313,7 @@ def _add_finding(
         asvs=[],
         owasp=[],
         evidence=evidence,
+        locators=[state.config.locator(element) for element in targets],
     )
     state.findings.append(finding)
 
@@ -256,7 +333,7 @@ def _classify_sensitive_port_rule(rule: _Rule) -> Tuple[str, Status, str]:
     interfaces are egress/service access and are judged by their source and
     destination scope instead.
     """
-    if rule.interface == "wan":
+    if rule.covers("wan"):
         if rule.source == "any":
             return "critical", Status.FAIL, "wan-any"
         return "high", Status.FAIL, "wan-restricted"
@@ -310,6 +387,24 @@ def _aggregate(findings: List[Finding], checks: List[Check], has_surface: bool) 
     return Status.PASS
 
 
+_FIREWALL_DESTINATIONS = ("any", "wanip", "wan", "(self)", "thisfirewall")
+
+
+def _wan_rules_reaching_firewall(config: FirewallConfig, port: str) -> List[_Rule]:
+    """Active WAN pass rules that reach a TCP port on the firewall itself."""
+    aliases = _port_aliases(config)
+    return [
+        rule
+        for rule in _parse_filter_rules(config)
+        if not rule.disabled
+        and rule.action == "pass"
+        and rule.covers("wan")
+        and rule.protocol in ("tcp", "tcp/udp", "any")
+        and rule.destination in _FIREWALL_DESTINATIONS
+        and _covers_port(_resolve_ports(rule.dst_port, aliases)[0], port)
+    ]
+
+
 def _analyze_admin_exposure(config: FirewallConfig) -> ControlOutcome:
     state = _AnalyzerState(config)
     webgui = config.find("./system/webgui")
@@ -352,19 +447,24 @@ def _analyze_admin_exposure(config: FirewallConfig) -> ControlOutcome:
             config.evidence(webgui),
         )
 
+    gui_rules = _wan_rules_reaching_firewall(config, port) if webgui is not None else []
+    for rule in gui_rules:
+        _add_finding(
+            state,
+            "FW-ADMIN-004",
+            "admin-exposure",
+            "WebGUI reachable from WAN",
+            "critical" if rule.source == "any" else "high",
+            Status.FAIL,
+            "A WAN rule allows %s to reach the WebGUI port %s on the firewall." % (rule.source or "a source", port),
+            "Disable the rule and administer the firewall from a management network or VPN.",
+            config.evidence(rule.element),
+            targets=[rule.element],
+        )
+
     ssh = config.find("./system/ssh")
     if _ssh_enabled(config):
-        ssh_port = _ssh_port(config)
-        rules = _parse_filter_rules(config)
-        wan_allow = any(
-            not r.disabled
-            and r.action == "pass"
-            and r.interface == "wan"
-            and r.protocol in ("tcp", "any")
-            and (r.dst_port == ssh_port or r.dst_port == "any")
-            and r.destination in ("any", "wanip", "wan")
-            for r in rules
-        )
+        wan_allow = _wan_rules_reaching_firewall(config, _ssh_port(config))
         if wan_allow:
             _add_finding(
                 state,
@@ -376,6 +476,7 @@ def _analyze_admin_exposure(config: FirewallConfig) -> ControlOutcome:
                 "A firewall rule permits SSH access on the WAN interface.",
                 "Remove the WAN SSH rule or restrict SSH to a trusted management network / VPN.",
                 config.evidence(ssh) if ssh is not None else config.evidence(config.root),
+                targets=[rule.element for rule in wan_allow],
             )
         else:
             state.checks.append(
@@ -415,21 +516,34 @@ def _analyze_rule_permissiveness(config: FirewallConfig) -> ControlOutcome:
 
     permissive_wan = []
     any_to_lan = []
-    sensitive_port_rules = []
+    sensitive_port_rules: List[Tuple[_Rule, str]] = []
+    unresolved_ports: List[Tuple[_Rule, List[str]]] = []
+    portless_wan = []
+    aliases = _port_aliases(config)
     conflicts: List[Tuple[_Rule, _Rule]] = []
 
     for index, rule in enumerate(rules):
         if rule.disabled:
             continue
         source_any = rule.source == "any"
-        dest_any = rule.destination == "any"
+        dest_any = rule.destination == "any" or rule.destination.startswith("!")
         protocol_any = rule.protocol == "any"
-        if rule.interface == "wan" and rule.action == "pass" and source_any and dest_any and protocol_any:
-            permissive_wan.append(rule)
+        has_ports = rule.protocol in ("any", "tcp", "udp", "tcp/udp")
+        ports_unrestricted = has_ports and rule.dst_port in ("", "any")
+        if rule.covers("wan") and rule.action == "pass" and source_any and ports_unrestricted:
+            if dest_any:
+                permissive_wan.append(rule)
+            elif not (protocol_any and rule.destination in ("lan", "dmz", "opt1")):
+                portless_wan.append(rule)
         if rule.action == "pass" and source_any and rule.destination in ("lan", "dmz", "opt1") and protocol_any:
             any_to_lan.append(rule)
-        if rule.action == "pass" and rule.dst_port in _SENSITIVE_PORTS:
-            sensitive_port_rules.append(rule)
+        if rule.action == "pass" and has_ports and not ports_unrestricted:
+            ranges, missing = _resolve_ports(rule.dst_port, aliases)
+            hits = _sensitive_ports_in(ranges)
+            if hits:
+                sensitive_port_rules.append((rule, _describe_ports(rule.dst_port, hits)))
+            elif missing:
+                unresolved_ports.append((rule, missing))
         # Conflict detection: same interface, source, destination, protocol but different actions.
         for other in rules[index + 1 :]:
             if (
@@ -451,8 +565,38 @@ def _analyze_rule_permissiveness(config: FirewallConfig) -> ControlOutcome:
             "Overly permissive WAN allow rule",
             "critical",
             Status.FAIL,
-            "A WAN rule allows any source, any destination and any protocol.",
+            "A WAN rule allows any source to reach any destination without a port restriction (protocol: %s)." % rule.protocol,
             "Replace with least-privilege rules that limit source networks, destination addresses and protocols/ports.",
+            config.evidence(rule.element),
+            targets=[rule.element],
+        )
+
+    for rule in portless_wan:
+        _add_finding(
+            state,
+            "FW-RULE-006",
+            "rule-permissiveness",
+            "WAN allow rule without a port restriction",
+            "high",
+            Status.FAIL,
+            "A WAN rule allows any source to reach every %s port on %s."
+            % (rule.protocol.upper() if rule.protocol != "any" else "TCP and UDP", rule.destination or "its destination"),
+            "Limit the rule to the ports of the published service and restrict the source where possible.",
+            config.evidence(rule.element),
+            targets=[rule.element],
+        )
+
+    for rule, missing in unresolved_ports:
+        _add_finding(
+            state,
+            "FW-RULE-005",
+            "rule-permissiveness",
+            "Port alias could not be resolved",
+            "medium" if rule.covers("wan") else "low",
+            Status.UNVERIFIED,
+            "The destination port uses %s, which is missing, empty or self-referencing in the export. "
+            "Its exposure cannot be evaluated." % ", ".join(sorted(set(missing))),
+            "Export the complete configuration, or replace the alias with explicit ports, and audit again.",
             config.evidence(rule.element),
         )
 
@@ -467,21 +611,22 @@ def _analyze_rule_permissiveness(config: FirewallConfig) -> ControlOutcome:
             "A rule allows any source to reach the %s network with any protocol." % rule.destination,
             "Restrict the source to specific networks and limit the destination ports.",
             config.evidence(rule.element),
+            targets=[rule.element],
         )
 
-    for rule in sensitive_port_rules:
+    for rule, ports in sensitive_port_rules:
         severity, result, context = _classify_sensitive_port_rule(rule)
         title, message_tpl, remediation = _SENSITIVE_RULE_COPY[context]
         if context == "wan-any":
-            message = message_tpl % rule.dst_port
+            message = message_tpl % ports
         elif context == "wan-restricted":
-            message = message_tpl % (rule.interface, rule.source, rule.dst_port)
+            message = message_tpl % (rule.interface, rule.source, ports)
         elif context == "internal-any-origin":
-            message = message_tpl % rule.dst_port
+            message = message_tpl % ports
         elif context == "internal-broad":
-            message = message_tpl % (rule.interface, rule.source, rule.dst_port)
+            message = message_tpl % (rule.interface, rule.source, ports)
         else:
-            message = message_tpl % (rule.interface, rule.source, rule.dst_port, rule.destination)
+            message = message_tpl % (rule.interface, rule.source, ports, rule.destination)
         _add_finding(
             state,
             "FW-RULE-003",
@@ -492,6 +637,7 @@ def _analyze_rule_permissiveness(config: FirewallConfig) -> ControlOutcome:
             message,
             remediation,
             config.evidence(rule.element),
+            targets=[rule.element],
         )
 
     for rule_a, rule_b in conflicts:
@@ -533,8 +679,16 @@ def _analyze_nat_security(config: FirewallConfig) -> ControlOutcome:
             checks=[Check(id="nat-present", title="NAT present", status=Status.NOT_APPLICABLE, detail="No port forwards.")],
         )
 
+    aliases = _port_aliases(config)
     for fwd in forwards:
-        if fwd.external_port in _SENSITIVE_PORTS:
+        hits: List[str] = []
+        unresolved: List[str] = []
+        for spec in (fwd.external_port, fwd.local_port):
+            if spec:
+                ranges, missing = _resolve_ports(spec, aliases)
+                hits.extend(_sensitive_ports_in(ranges))
+                unresolved.extend(missing)
+        if hits:
             _add_finding(
                 state,
                 "FW-NAT-001",
@@ -542,8 +696,28 @@ def _analyze_nat_security(config: FirewallConfig) -> ControlOutcome:
                 "Port forward to sensitive administrative port",
                 "critical",
                 Status.FAIL,
-                "A port forward exposes port %s from WAN to internal host %s." % (fwd.external_port, fwd.target),
+                "A port forward on %s maps port %s to %s:%s, which includes sensitive port %s."
+                % (
+                    fwd.interface or "an unspecified interface",
+                    fwd.external_port or "any",
+                    fwd.target,
+                    fwd.local_port or fwd.external_port,
+                    ", ".join(sorted(set(hits), key=int)),
+                ),
                 "Remove the forward or restrict it to a VPN/bastion source and use a non-administrative port.",
+                config.evidence(fwd.element),
+                targets=[fwd.element],
+            )
+        elif unresolved:
+            _add_finding(
+                state,
+                "FW-NAT-003",
+                "nat-security",
+                "Port forward alias could not be resolved",
+                "medium",
+                Status.UNVERIFIED,
+                "The port forward uses %s, which is not defined in the export." % ", ".join(sorted(set(unresolved))),
+                "Export the complete configuration and audit again.",
                 config.evidence(fwd.element),
             )
         elif fwd.source == "any":
@@ -855,6 +1029,7 @@ def _analyze_vpn_security(config: FirewallConfig) -> ControlOutcome:
                 "IPsec phase 1 is configured in aggressive mode, which is vulnerable to offline pre-shared-key attacks.",
                 "Use main mode with certificate-based authentication or migrate to IKEv2.",
                 config.evidence(phase1),
+                targets=[phase1],
             )
 
     for server in ovpn_tunnels:

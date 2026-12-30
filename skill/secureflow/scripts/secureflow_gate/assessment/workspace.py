@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..firewall import detect_vendor
 from ..rules import available_profiles
 
 WORKSPACE_SCHEMA = "secureflow.workspace/v1"
@@ -15,6 +16,8 @@ CONFIG_NAME = "secureflow.json"
 KINDS = {
     "application": "Application source",
     "pfsense": "pfSense configuration",
+    "opnsense": "OPNsense configuration",
+    "fortigate": "FortiGate configuration",
     "wazuh": "Wazuh configuration",
     "agent": "AI agent configuration",
     "agent-trace": "AI agent tool-call log",
@@ -182,7 +185,7 @@ def detect_targets(root: Path) -> List[Dict[str, Any]]:
             if name.endswith((".xml", ".conf")) and path.is_file() and path.stat().st_size < 32 * 1024 * 1024:
                 with path.open("rb") as handle:
                     head = handle.read(4096)
-                kind = "pfsense" if b"<pfsense>" in head else "wazuh" if b"<ossec_config>" in head else None
+                kind = "wazuh" if b"<ossec_config>" in head else detect_vendor(head)
                 if kind:
                     count = sum(1 for item in found if item["kind"] == kind)
                     found.append({"id": kind if not count else "%s-%d" % (kind, count + 1), "kind": kind, "path": relative})

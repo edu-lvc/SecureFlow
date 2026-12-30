@@ -21,7 +21,7 @@ DOMAINS = (
     ("agent-trace", "AI agent tool-call log"),
     ("agent-probe", "Prompt-injection probes"),
     ("wazuh", "Wazuh configuration"),
-    ("pfsense", "pfSense configuration"),
+    ("firewall", "Firewall configuration (pfSense, OPNsense, FortiGate)"),
 )
 
 

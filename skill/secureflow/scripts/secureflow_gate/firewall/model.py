@@ -82,6 +82,14 @@ class FirewallConfig:
         """Bytes as stored on disk, so hashes match external tools such as sha256sum."""
         return self.data if self.data is not None else self.text.encode("utf-8")
 
+    @property
+    def hostname(self) -> str:
+        return (self.root.findtext("./system/hostname") or "").strip()
+
+    @property
+    def domain(self) -> str:
+        return (self.root.findtext("./system/domain") or "").strip()
+
     def find(self, path: str) -> Optional[ET.Element]:
         return self.root.find(path)
 

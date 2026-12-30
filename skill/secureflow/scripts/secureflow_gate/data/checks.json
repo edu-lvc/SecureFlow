@@ -709,7 +709,7 @@
     },
     {
       "id": "FW-ADMIN-001",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "admin-exposure",
       "severity": "high",
       "title": "WebGUI uses cleartext HTTP",
@@ -725,7 +725,7 @@
     },
     {
       "id": "FW-ADMIN-002",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "admin-exposure",
       "severity": "low",
       "title": "WebGUI listens on a non-standard port",
@@ -739,7 +739,7 @@
     },
     {
       "id": "FW-ADMIN-003",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "admin-exposure",
       "severity": "critical",
       "title": "SSH administrative access allowed from WAN",
@@ -755,7 +755,7 @@
     },
     {
       "id": "FW-ADMIN-004",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "admin-exposure",
       "severity": "critical",
       "title": "WebGUI reachable from WAN",
@@ -770,8 +770,24 @@
       "atlas": []
     },
     {
+      "id": "FW-ADMIN-005",
+      "domain": "firewall",
+      "control": "admin-exposure",
+      "severity": "high",
+      "title": "Telnet administration enabled",
+      "description": "An interface accepts administration over Telnet (FortiGate).",
+      "expected": "Administration uses HTTPS or SSH.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Remove telnet from the administrative access of the interface.",
+      "cwe": [
+        "CWE-319"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
       "id": "FW-RULE-001",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "rule-permissiveness",
       "severity": "critical",
       "title": "Overly permissive WAN allow rule",
@@ -787,7 +803,7 @@
     },
     {
       "id": "FW-RULE-002",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "rule-permissiveness",
       "severity": "high",
       "title": "Any-to-internal network allow rule",
@@ -803,7 +819,7 @@
     },
     {
       "id": "FW-RULE-003",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "rule-permissiveness",
       "severity": "high",
       "title": "Sensitive port allowed",
@@ -819,7 +835,7 @@
     },
     {
       "id": "FW-RULE-004",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "rule-permissiveness",
       "severity": "medium",
       "title": "Conflicting firewall rules",
@@ -833,7 +849,7 @@
     },
     {
       "id": "FW-RULE-005",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "rule-permissiveness",
       "severity": "medium",
       "title": "Port alias could not be resolved",
@@ -847,7 +863,7 @@
     },
     {
       "id": "FW-RULE-006",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "rule-permissiveness",
       "severity": "high",
       "title": "WAN allow rule without a port restriction",
@@ -862,8 +878,24 @@
       "atlas": []
     },
     {
+      "id": "FW-RULE-007",
+      "domain": "firewall",
+      "control": "rule-permissiveness",
+      "severity": "high",
+      "title": "Rule never takes effect",
+      "description": "An earlier rule already decides all the traffic of this rule. A block hidden by an allow gives false confidence.",
+      "expected": "Specific rules come before general ones.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Move the specific rule before the general one or remove it.",
+      "cwe": [
+        "CWE-284"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
       "id": "FW-NAT-001",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "nat-security",
       "severity": "critical",
       "title": "Port forward to sensitive administrative port",
@@ -879,7 +911,7 @@
     },
     {
       "id": "FW-NAT-002",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "nat-security",
       "severity": "medium",
       "title": "Port forward accepts any source",
@@ -893,7 +925,7 @@
     },
     {
       "id": "FW-NAT-003",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "nat-security",
       "severity": "medium",
       "title": "Port forward alias could not be resolved",
@@ -907,7 +939,7 @@
     },
     {
       "id": "FW-SEG-001",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "segmentation",
       "severity": "medium",
       "title": "No DMZ or VLAN segmentation",
@@ -921,12 +953,12 @@
     },
     {
       "id": "FW-SEG-002",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "segmentation",
       "severity": "high",
-      "title": "No block rule from DMZ to LAN",
-      "description": "No explicit rule stops DMZ hosts from reaching the LAN.",
-      "expected": "A block rule from DMZ to LAN.",
+      "title": "DMZ can reach the LAN",
+      "description": "Follows the rules in evaluation order. A block placed after a broad allow does not count.",
+      "expected": "A DMZ cannot open connections to the internal network.",
       "evidence": "Configuration element, line and redacted excerpt.",
       "remediation": "Add the block rule.",
       "cwe": [],
@@ -935,7 +967,7 @@
     },
     {
       "id": "FW-SEG-003",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "segmentation",
       "severity": "medium",
       "title": "Guest/WiFi network can reach internal networks",
@@ -949,7 +981,7 @@
     },
     {
       "id": "FW-LOG-001",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "logging-ntp",
       "severity": "medium",
       "title": "No remote syslog server configured",
@@ -965,7 +997,7 @@
     },
     {
       "id": "FW-LOG-002",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "logging-ntp",
       "severity": "medium",
       "title": "Syslog configuration not found",
@@ -981,7 +1013,7 @@
     },
     {
       "id": "FW-LOG-003",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "logging-ntp",
       "severity": "medium",
       "title": "NTP servers not configured",
@@ -995,7 +1027,7 @@
     },
     {
       "id": "FW-LOG-004",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "logging-ntp",
       "severity": "medium",
       "title": "NTP configuration not found",
@@ -1009,7 +1041,7 @@
     },
     {
       "id": "FW-VPN-001",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "vpn-security",
       "severity": "high",
       "title": "IPsec aggressive mode",
@@ -1025,7 +1057,7 @@
     },
     {
       "id": "FW-VPN-002",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "vpn-security",
       "severity": "medium",
       "title": "OpenVPN shared-key mode",
@@ -1041,7 +1073,7 @@
     },
     {
       "id": "FW-IFACE-001",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "interface-security",
       "severity": "low",
       "title": "WAN interface uses RFC 1918 address",
@@ -1055,7 +1087,7 @@
     },
     {
       "id": "FW-IFACE-002",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "interface-security",
       "severity": "info",
       "title": "Interface is disabled",
@@ -1069,7 +1101,7 @@
     },
     {
       "id": "FW-IPV6-001",
-      "domain": "pfsense",
+      "domain": "firewall",
       "control": "ipv6-security",
       "severity": "medium",
       "title": "IPv6 enabled but no active IPv6 firewall rules",

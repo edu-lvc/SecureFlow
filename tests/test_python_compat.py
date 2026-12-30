@@ -42,6 +42,7 @@ class PythonCompatibilityTests(unittest.TestCase):
             "unittest",
             "xml",
             "hmac",
+            "ipaddress",
             "html",
             "posixpath",
             "secrets",

@@ -65,18 +65,6 @@
       <descr>Allow LAN to any</descr>
     </rule>
     <rule>
-      <type>pass</type>
-      <interface>dmz</interface>
-      <ipprotocol>inet</ipprotocol>
-      <source>
-        <network>dmz</network>
-      </source>
-      <destination>
-        <any/>
-      </destination>
-      <descr>Allow DMZ to Internet</descr>
-    </rule>
-    <rule>
       <type>block</type>
       <interface>dmz</interface>
       <ipprotocol>inet</ipprotocol>
@@ -87,6 +75,18 @@
         <network>lan</network>
       </destination>
       <descr>Block DMZ to LAN</descr>
+    </rule>
+    <rule>
+      <type>pass</type>
+      <interface>dmz</interface>
+      <ipprotocol>inet</ipprotocol>
+      <source>
+        <network>dmz</network>
+      </source>
+      <destination>
+        <any/>
+      </destination>
+      <descr>Allow DMZ to Internet</descr>
     </rule>
   </filter>
   <nat>

@@ -13,7 +13,9 @@ from ..agents.audit import audit_agent, discover
 from ..agents.probes import audit_probes, load_manifest
 from ..agents.trace import audit_trace
 from ..engine import run_scan
-from ..firewall.pfsense import analyze_pfsense, parse_pfsense
+from ..firewall import VENDORS as FIREWALL_KINDS
+from ..firewall import load_firewall
+from ..firewall.analyzer import analyze_firewall
 from ..firewall.reports import LIMITATIONS as FIREWALL_LIMITATIONS
 from ..model import Check, ControlOutcome, Status, worst_status
 from ..outcome import AuditResult
@@ -95,9 +97,9 @@ def _expiry(created: _dt.datetime, days: int, targets: Sequence[Dict[str, Any]])
 
 
 def _audit_firewall(target: Target) -> AuditResult:
-    config = parse_pfsense(str(target.path))
+    model = load_firewall(str(target.path), target.kind)
     outcomes: List[Tuple[str, str, ControlOutcome]] = []
-    for control_id, outcome in analyze_pfsense(config):
+    for control_id, outcome in analyze_firewall(model):
         for item in [e for check in outcome.checks for e in check.evidence] + [f.evidence for f in outcome.findings]:
             item.path = target.path.name
         by_rule: Dict[str, List[Any]] = {}
@@ -111,8 +113,7 @@ def _audit_firewall(target: Target) -> AuditResult:
                 )
             )
         outcomes.append((control_id, _FIREWALL_TITLES.get(control_id, control_id), outcome))
-    hostname = config.find("./system/hostname")
-    details = {"version": config.version or "unknown", "hostname": (hostname.text or "") if hostname is not None else ""}
+    details = {"version": model.version or "unknown", "hostname": model.config.hostname}
     return AuditResult(outcomes, list(FIREWALL_LIMITATIONS), details)
 
 
@@ -160,7 +161,7 @@ def _assess_target(workspace: Workspace, target: Target, policy: Optional[Policy
         if target.kind == "application":
             result.update(_from_scan(target, workspace.policy))
         else:
-            if target.kind == "pfsense":
+            if target.kind in FIREWALL_KINDS:
                 audit = _audit_firewall(target)
             elif target.kind == "wazuh":
                 audit = audit_wazuh(str(target.path))

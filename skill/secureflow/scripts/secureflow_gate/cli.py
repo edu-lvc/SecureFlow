@@ -22,6 +22,8 @@ from .scanner import ScanError
 from .detections.coverage import build_coverage
 from .detections.sigma import sigma_to_json, sigma_to_yaml
 from .firewall.changes import ChangeError, apply_plan_and_verify, audit_and_plan, change_from_dict
+from .firewall import VENDORS, load_firewall
+from .firewall.analyzer import analyze_firewall
 from .firewall.pfsense import analyze_pfsense, parse_pfsense
 from .firewall.reports import build_report as build_firewall_report
 from .firewall.reports import write_json as write_firewall_json
@@ -240,11 +242,8 @@ def _print_firewall_summary(report: Dict[str, Any]) -> None:
 
 
 def _cmd_audit_firewall(args: argparse.Namespace) -> int:
-    if args.vendor != "pfsense":
-        raise GateError("Unsupported firewall vendor: %s" % args.vendor)
-    config = parse_pfsense(args.config)
-    outcomes = analyze_pfsense(config)
-    report = build_firewall_report(config, outcomes, operation="audit")
+    model = load_firewall(args.config, args.vendor)
+    report = build_firewall_report(model.config, analyze_firewall(model), operation="audit")
     if args.report:
         write_firewall_json(report, args.report)
     if args.markdown:
@@ -422,7 +421,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     audit_fw = subparsers.add_parser("audit-firewall", help="Audit a firewall configuration export (read-only).")
     audit_fw.add_argument("--config", required=True, help="Path to the firewall configuration file.")
-    audit_fw.add_argument("--vendor", default="pfsense", choices=["pfsense"], help="Firewall vendor.")
+    audit_fw.add_argument("--vendor", default="auto", choices=("auto",) + VENDORS, help="Firewall vendor (default: detect it).")
     audit_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
     audit_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")
     audit_fw.add_argument(

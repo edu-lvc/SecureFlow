@@ -312,7 +312,7 @@ function history() {
 
 async function catalog() {
   if (!checks) checks = (await get("/api/checks")).checks;
-  const names = { pfsense: "pfSense", wazuh: "Wazuh", agent: "AI agent configuration", "agent-trace": "AI agent tool calls", "agent-probe": "Prompt-injection probes" };
+  const names = { firewall: "Firewall configuration", wazuh: "Wazuh", agent: "AI agent configuration", "agent-trace": "AI agent tool calls", "agent-probe": "Prompt-injection probes" };
   return [
     el("h1", {}, "Checks"),
     el("p", {}, count(checks.length, "check") + " for infrastructure and AI agents. Application rules are listed in the documentation."),

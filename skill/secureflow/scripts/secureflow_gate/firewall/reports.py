@@ -15,14 +15,13 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from .. import FIREWALL_REPORT_SCHEMA, __version__
 from ..model import ControlOutcome, Finding, Status, worst_status
 from ..report import finalize_report
-from .model import FirewallConfig
 
 
 LIMITATIONS = [
-    "Static XML analysis only. The auditor does not connect to a live firewall or execute remote commands.",
-    "Only pfSense XML configuration exports are deeply implemented. Other vendors need vendor-specific parsers.",
-    "Rule conflict detection is based on simple field matching. Address aliases, schedules and floating-rule precedence are not evaluated.",
-    "Port aliases and ranges are resolved from the export; URL-table aliases are reported as UNVERIFIED.",
+    "Static analysis of a configuration file. The auditor does not connect to a live firewall or execute remote commands.",
+    "pfSense, OPNsense and FortiGate (one VDOM) configurations are supported. Settings outside the documented checks are not read.",
+    "Rules are followed in the documented evaluation order. Schedules, users, remote lists, geography objects and dynamic names cannot be evaluated and leave the affected answer open.",
+    "Routing is inferred from interface networks. Static routes, policy routing, outbound NAT and 1:1 NAT are not evaluated.",
     "VPN cryptographic details are not parsed beyond phase-1 mode and OpenVPN topology.",
     "IPv6 firewall posture is inferred from interface and rule presence, not proven.",
     "Report hashes are tamper-evident but not cryptographically signed.",
@@ -39,7 +38,7 @@ def _inventory_sha256(path: str, sha256: str, size: int) -> str:
 
 
 def build_report(
-    config: FirewallConfig,
+    config: Any,
     outcomes: Sequence[Tuple[str, ControlOutcome]],
     operation: str = "audit",
     proposed_changes: Optional[List[Dict[str, Any]]] = None,
@@ -73,17 +72,14 @@ def build_report(
     for finding in active_findings:
         severity_counts[finding.severity] = severity_counts.get(finding.severity, 0) + 1
 
-    hostname = config.find("./system/hostname")
-    domain = config.find("./system/domain")
-
     report: Dict[str, Any] = {
         "schema_version": FIREWALL_REPORT_SCHEMA,
         "tool": {"name": "secureflow-gate", "version": __version__},
         "device": {
             "vendor": config.vendor,
             "version": config.version,
-            "hostname": (hostname.text or "").strip() if hostname is not None else "",
-            "domain": (domain.text or "").strip() if domain is not None else "",
+            "hostname": config.hostname,
+            "domain": config.domain,
         },
         "config": {
             "path": config.abspath,
@@ -135,7 +131,7 @@ def render_markdown(report: Dict[str, Any]) -> str:
     lines.append("")
     lines.append(
         "> PASS means the inspected configuration met the configured checks. "
-        "It is not a proof that the device is secure or that the running state matches the exported XML."
+        "It is not a proof that the device is secure or that the running state matches the exported file."
     )
     lines.append("")
 
@@ -169,7 +165,7 @@ def render_markdown(report: Dict[str, Any]) -> str:
         lines.append("- Remediation: %s" % finding.get("remediation", ""))
         if evidence.get("snippet"):
             lines.append("")
-            lines.append("```xml")
+            lines.append("```xml" if evidence.get("language") == "xml" else "```text")
             lines.append(str(evidence["snippet"]))
             lines.append("```")
         lines.append("")

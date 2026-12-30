@@ -64,7 +64,7 @@ check. `secureflow explain --rule <ID>` does the same for an application rule.
 | `WZH-IDX-001` | high | Indexer connection is not encrypted | Indexer hosts use https://. | CWE-319 |
 | `WZH-CLU-001` | high | Cluster key is missing or malformed | A unique 32-character key. | CWE-521 |
 
-## pfSense configuration
+## Firewall configuration (pfSense, OPNsense, FortiGate)
 
 | ID | Severity | Check | Expected | References |
 | --- | --- | --- | --- | --- |
@@ -72,17 +72,19 @@ check. `secureflow explain --rule <ID>` does the same for an application rule.
 | `FW-ADMIN-002` | low | WebGUI listens on a non-standard port | Port 443 or 8443, or a documented exception. |  |
 | `FW-ADMIN-003` | critical | SSH administrative access allowed from WAN | No WAN rule reaches SSH. | CWE-284 |
 | `FW-ADMIN-004` | critical | WebGUI reachable from WAN | No WAN rule reaches the WebGUI. | CWE-284 |
+| `FW-ADMIN-005` | high | Telnet administration enabled | Administration uses HTTPS or SSH. | CWE-319 |
 | `FW-RULE-001` | critical | Overly permissive WAN allow rule | WAN rules name destinations and ports. | CWE-284 |
 | `FW-RULE-002` | high | Any-to-internal network allow rule | Internal networks accept named sources and ports. | CWE-284 |
 | `FW-RULE-003` | high | Sensitive port allowed | Sensitive ports are reachable only from named management hosts. | CWE-284 |
 | `FW-RULE-004` | medium | Conflicting firewall rules | One rule decides each traffic pattern. |  |
 | `FW-RULE-005` | medium | Port alias could not be resolved | Every alias resolves to ports. |  |
 | `FW-RULE-006` | high | WAN allow rule without a port restriction | WAN rules name ports. | CWE-284 |
+| `FW-RULE-007` | high | Rule never takes effect | Specific rules come before general ones. | CWE-284 |
 | `FW-NAT-001` | critical | Port forward to sensitive administrative port | No forward maps to an administrative port. | CWE-284 |
 | `FW-NAT-002` | medium | Port forward accepts any source | Sources are restricted where the service allows it. |  |
 | `FW-NAT-003` | medium | Port forward alias could not be resolved | Every alias resolves to ports. |  |
 | `FW-SEG-001` | medium | No DMZ or VLAN segmentation | Public or untrusted systems have their own segment. |  |
-| `FW-SEG-002` | high | No block rule from DMZ to LAN | A block rule from DMZ to LAN. |  |
+| `FW-SEG-002` | high | DMZ can reach the LAN | A DMZ cannot open connections to the internal network. |  |
 | `FW-SEG-003` | medium | Guest/WiFi network can reach internal networks | Guest traffic to LAN is blocked first. |  |
 | `FW-LOG-001` | medium | No remote syslog server configured | Logs are sent to a collector. | CWE-778 |
 | `FW-LOG-002` | medium | Syslog configuration not found | A syslog section with a remote server. | CWE-778 |

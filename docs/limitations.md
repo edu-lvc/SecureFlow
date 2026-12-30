@@ -1,8 +1,40 @@
 # Known limitations
 
-SecureFlow is a release candidate. It is designed to make security work visible and repeatable,
+SecureFlow is beta software. It is designed to make security work visible and repeatable,
 not to certify an application as secure. This page lists the boundaries that matter when you
 interpret a result.
+
+## Verification status of integrations
+
+Tested with files and simulations only: Wazuh configuration, events and rules; the Claude Code hook;
+injection probes, whose demo agent is a script; edited pfSense, OPNsense and FortiGate files. None of these has been
+verified against a live system.
+
+## Assessment and evidence
+
+- The ledger does not detect that its newest entries were removed. Keep the entry hash elsewhere.
+- Without `SECUREFLOW_SIGNING_KEY`, someone with write access can recompute the complete history.
+- Times come from the local clock.
+- Evidence is not marked `STALE` when a newer SecureFlow version would judge differently. The record
+  names the version that was used.
+- At most 100 findings per check are listed. The total is in the check detail.
+- Accepting an `UNVERIFIED` item does not change the status of its check.
+
+## AI agent checks
+
+- Only files in the project are read. User-level, managed and command-line settings can be weaker or
+  stricter.
+- MCP servers are not started, so their tool descriptions and behavior are not assessed.
+- Shell commands are matched as text. Variables, encodings, scripts and aliases can hide a target.
+- The tool-call log contains what the hook recorded. An agent that ignores or edits its hooks is not
+  covered.
+- Six injection techniques are probed. A pass describes one run and not general resistance.
+- Phrases that look like instruction overrides are hints for review.
+
+## Wazuh checks
+
+- One `ossec.conf` per target. `agent.conf`, `internal_options.conf` and runtime state are not read.
+- Absent settings are judged by the defaults of the 4.14 reference. Wazuh 5 is not supported.
 
 ## Scope of verification
 
@@ -11,9 +43,9 @@ interpret a result.
   It does not verify cryptography, session management beyond selected cookie/JWT flags, CSRF,
   SSRF, deserialization, file upload, rate limiting, transport security, business logic, or
   cloud configuration.
-- **C# and ASP.NET Core only; firewall support is pfSense only.** `csharp-aspnetcore` is the
-  only deeply validated application-security profile. The firewall module implements a pfSense
-  XML parser and analyzer. OPNsense, FortiGate, PAN-OS, and Cisco ASA are not implemented.
+- **C# and ASP.NET Core only.** `csharp-aspnetcore` is the only deeply validated
+  application-security profile. Firewall support covers pfSense, OPNsense and FortiGate. PAN-OS,
+  Cisco ASA, MikroTik and others are not implemented.
 - **Static analysis by default.** The gate reads files. It does not run the application, exercise
   endpoints, inspect a database, test runtime policy behavior, or connect to live firewalls. A
   static `PASS` can miss vulnerabilities that only appear at runtime.
@@ -93,13 +125,17 @@ Known gaps include:
 
 ## Firewall limits
 
-- Only pfSense XML configuration exports are supported. Other vendors are not implemented.
-- The analyzer uses the exported XML only; it does not connect to the device or validate that the
-  running configuration matches the export.
-- Rule conflict detection is heuristic. Overlapping rules, floating rules, schedules, and
-  interface groups may produce false negatives or false positives.
-- `plan-firewall` and `apply-firewall` operate on the XML file. They do not push changes to a
-  device. `apply-firewall` requires `--confirm` and writes a new file plus a backup.
+- The OPNsense and FortiGate adapters are tested with synthetic files only. No edited file of any
+  vendor has been imported into a device.
+- The analyzer uses the file only. It does not connect to the device or check that the running
+  configuration matches.
+- Rule order, aliases, interface groups and floating rules are evaluated. Schedules, users, remote
+  lists, country objects, static routes, outbound NAT and 1:1 NAT are not.
+- A rule hidden by several earlier rules together, but by none of them alone, is not reported.
+- The edit checks compare selected flows, not every possible packet. Use `expect` for the flows that
+  matter to you.
+- `--confirm` proves which result was approved, not who approved it. The `guard-firewall` hook asks a
+  person, for Claude Code only, and does not stop a program that hides what it does.
 - NAT and port-forward analysis looks for common risky patterns; it cannot prove that a forwarded
   service is exploitable.
 
@@ -109,8 +145,8 @@ Known gaps include:
   rules.
 - Generated Sigma rules contain placeholder detection logic derived from the finding. They must be
   reviewed, tuned, and tested against real telemetry before deployment.
-- The Wazuh adapter is a stub. It emits XML rule fragments and does not install them into a Wazuh
-  manager or validate against the Wazuh schema.
+- The Sigma adapter for Wazuh writes drafts. It ignores the Sigma condition except as a comment and
+  has not been loaded in a manager.
 
 ## Execution and safety limits
 
@@ -136,7 +172,7 @@ Known gaps include:
 
 ## Platform limits
 
-- Local validation was performed on Windows with Python 3.12.10. The CI workflow covers Windows
+- Local validation was performed on Windows with Python 3.12 and 3.9. The CI workflow covers Windows
   and Ubuntu with Python 3.9 and 3.12, but the hosted workflow was not executed during local
   release preparation.
 - Symlink installation depends on operating-system privileges and developer mode. Use `--copy`

@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import datetime as _dt
-import os
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from . import __version__, REPORT_SCHEMA
 from .analyzers import (
@@ -37,7 +35,7 @@ from .detections.coverage import build_coverage
 from .policy import PolicyError, apply_policy, load_policy
 from .redact import redact_snippet
 from .report import finalize_report
-from .rules import ControlDef, Profile, Rule, load_profile
+from .rules import ControlDef, Profile, load_profile
 from .scanner import inventory_sha256, scan_tree
 
 
@@ -116,9 +114,8 @@ def _run_regex_rules(files: Sequence[ScanFile], profile: Profile, warnings: List
                     continue
                 seen.add(key)
                 raw_line = file.line(line_number)
-                snippet = raw_line.strip()
-                if rule.control == "secrets-management":
-                    snippet = redact_snippet(snippet)
+                # Any rule can match a line that also holds a credential.
+                snippet = redact_snippet(raw_line.strip())
                 findings.append(
                     Finding(
                         rule_id=rule.id,

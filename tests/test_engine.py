@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -11,7 +10,6 @@ from unittest import mock
 from tests.support import EXAMPLES, GateTestCase, control_statuses, scan, temporary_project
 
 from secureflow_gate.engine import run_scan
-from secureflow_gate.model import Status
 from secureflow_gate.report import verify_report, write_json, write_markdown
 
 

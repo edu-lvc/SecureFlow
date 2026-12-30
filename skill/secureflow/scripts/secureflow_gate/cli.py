@@ -7,7 +7,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import List, Optional, Sequence
+from typing import Any, Dict, Optional, Sequence
 
 from . import POLICY_SCHEMA, __version__
 from .claims import ClaimsError
@@ -16,32 +16,21 @@ from .incident import IncidentError, init_incident
 from .policy import PolicyError
 from .report import ReportError, verify_report, write_json, write_markdown
 from .rules import RulePackError, explain_rule, load_profile
+from .scanner import ScanError
 
 
-try:
-    from .detections.coverage import build_coverage
-    from .detections.sigma import sigma_to_json, sigma_to_yaml
-
-    _DETECTIONS_AVAILABLE = True
-except Exception:  # noqa: BLE001
-    _DETECTIONS_AVAILABLE = False
-    build_coverage = None  # type: ignore[assignment]
-    sigma_to_yaml = None  # type: ignore[assignment]
-
-
-try:
-    from .firewall.changes import ChangeError, apply_changes, audit_and_plan, apply_plan_and_verify
-    from .firewall.pfsense import parse_pfsense, analyze_pfsense
-    from .firewall.reports import (
-        build_report as build_firewall_report,
-        render_markdown as render_firewall_markdown,
-        write_json as write_firewall_json,
-        write_markdown as write_firewall_markdown,
-    )
-    _FIREWALL_AVAILABLE = True
-except Exception:  # noqa: BLE001 - optional firewall module must not break the gate
-    _FIREWALL_AVAILABLE = False
-    ChangeError = GateError
+from .detections.coverage import build_coverage
+from .detections.sigma import sigma_to_json, sigma_to_yaml
+from .firewall.changes import ChangeError, apply_plan_and_verify, audit_and_plan, change_from_dict
+from .firewall import VENDORS, load_firewall
+from .firewall.analyzer import analyze_firewall
+from .firewall.pfsense import analyze_pfsense, parse_pfsense
+from .firewall.reports import build_report as build_firewall_report
+from .firewall.reports import write_json as write_firewall_json
+from .firewall.reports import write_markdown as write_firewall_markdown
+from .firewall.remediation import build_edit_request
+from .firewall_cli import register_firewall_commands
+from .platform_cli import register as register_platform_commands
 
 
 def _print_summary(report) -> None:
@@ -96,8 +85,6 @@ def _print_summary(report) -> None:
 
 
 def _write_sigma_rules(report: Dict[str, Any], out_dir: str, fmt: str) -> int:
-    if not _DETECTIONS_AVAILABLE:
-        raise GateError("Detection module is not available.")
     sigma_rules = report.get("detections", {}).get("sigma_rules", [])
     if not sigma_rules:
         # Recompute from the report contents in case the schema was stripped.
@@ -205,8 +192,6 @@ def _cmd_version(_args: argparse.Namespace) -> int:
 
 
 def _cmd_generate_sigma(args: argparse.Namespace) -> int:
-    if not _DETECTIONS_AVAILABLE:
-        raise GateError("Detection module is not available.")
     report_path = Path(args.report)
     if not report_path.is_file():
         raise GateError("Report file not found: %s" % report_path)
@@ -251,18 +236,16 @@ def _print_firewall_summary(report: Dict[str, Any]) -> None:
     applied = report.get("applied_changes", [])
     if applied:
         applied_count = sum(1 for c in applied if c.get("status") == "applied")
-        skipped_count = len(applied) - applied_count
-        print("Applied changes: %d, skipped: %d" % (applied_count, skipped_count))
+        manual_count = sum(1 for c in applied if c.get("status") == "manual")
+        print(
+            "Applied changes: %d, manual: %d, skipped: %d"
+            % (applied_count, manual_count, len(applied) - applied_count - manual_count)
+        )
 
 
 def _cmd_audit_firewall(args: argparse.Namespace) -> int:
-    if not _FIREWALL_AVAILABLE:
-        raise GateError("Firewall module is not available.")
-    if args.vendor != "pfsense":
-        raise GateError("Unsupported firewall vendor: %s" % args.vendor)
-    config = parse_pfsense(args.config)
-    outcomes = analyze_pfsense(config)
-    report = build_firewall_report(config, outcomes, operation="audit")
+    model = load_firewall(args.config, args.vendor)
+    report = build_firewall_report(model.config, analyze_firewall(model), operation="audit")
     if args.report:
         write_firewall_json(report, args.report)
     if args.markdown:
@@ -272,12 +255,16 @@ def _cmd_audit_firewall(args: argparse.Namespace) -> int:
 
 
 def _cmd_plan_firewall(args: argparse.Namespace) -> int:
-    if not _FIREWALL_AVAILABLE:
-        raise GateError("Firewall module is not available.")
-    if args.vendor != "pfsense":
-        raise GateError("Unsupported firewall vendor: %s" % args.vendor)
-    config, outcomes, changes = audit_and_plan(args.config)
-    proposed = [change.to_dict() for change in changes]
+    model = load_firewall(args.config, args.vendor)
+    if args.changes and model.vendor != "pfsense":
+        raise GateError("--changes only exists for pfSense. Use --edits, which works for every vendor.")
+    request, manual = build_edit_request(model)
+    if model.vendor == "pfsense":
+        config, outcomes, changes = audit_and_plan(args.config)
+        proposed = [change.to_dict() for change in changes]
+    else:
+        config, outcomes = model.config, analyze_firewall(model)
+        proposed = [{"action": item["op"], "description": " ".join(str(v) for k, v in item.items() if k != "op")} for item in request["operations"]]
     report = build_firewall_report(config, outcomes, operation="plan", proposed_changes=proposed)
     if args.report:
         write_firewall_json(report, args.report)
@@ -285,17 +272,31 @@ def _cmd_plan_firewall(args: argparse.Namespace) -> int:
         write_firewall_markdown(report, args.markdown)
     if args.changes:
         Path(args.changes).write_text(
-            json.dumps({"schema_version": "secureflow.firewall.changes/v1", "changes": proposed}, indent=2) + "\n",
+            json.dumps(
+                {
+                    "schema_version": "secureflow.firewall.changes/v1",
+                    "config_sha256": config.sha256,
+                    "changes": proposed,
+                },
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
         print("Proposed changes: %s" % Path(args.changes).resolve())
+    if args.edits:
+        if request["operations"]:
+            Path(args.edits).write_text(json.dumps(request, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print("Edit request: %s (preview it with edit-firewall)" % Path(args.edits).resolve())
+        else:
+            print("No finding has an automatic edit; no edit request was written.")
+        for note in manual:
+            print("Needs a decision: %s" % note)
     _print_firewall_summary(report)
     return exit_code_for(report, args.fail_on)
 
 
 def _cmd_apply_firewall(args: argparse.Namespace) -> int:
-    if not _FIREWALL_AVAILABLE:
-        raise GateError("Firewall module is not available.")
     if args.vendor != "pfsense":
         raise GateError("Unsupported firewall vendor: %s" % args.vendor)
     if not args.confirm:
@@ -305,12 +306,17 @@ def _cmd_apply_firewall(args: argparse.Namespace) -> int:
         )
 
     if args.plan:
-        from .firewall.changes import Change
-
         data = json.loads(Path(args.plan).read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.get("schema_version") != "secureflow.firewall.changes/v1":
             raise GateError("Changes file schema_version must be secureflow.firewall.changes/v1")
-        changes = [Change(**entry) for entry in data.get("changes", [])]
+        # Planned changes address elements by position, so they are only valid for the
+        # exact file that was reviewed.
+        if data.get("config_sha256") != parse_pfsense(args.config).sha256:
+            raise GateError("The plan was made for a different configuration. Run plan-firewall again.")
+        entries = data.get("changes", [])
+        if not isinstance(entries, list):
+            raise GateError("Changes file must contain a list of changes")
+        changes = [change_from_dict(entry) for entry in entries]
     else:
         _, _, changes = audit_and_plan(args.config)
 
@@ -345,6 +351,10 @@ def _cmd_apply_firewall(args: argparse.Namespace) -> int:
     return exit_code_for(report, args.fail_on)
 
 
+def _program_name() -> str:
+    return "secureflow" if Path(sys.argv[0]).stem.lower() == "secureflow" else "secureflow-gate"
+
+
 def build_parser() -> argparse.ArgumentParser:
     class _Parser(argparse.ArgumentParser):
         def error(self, message: str) -> None:
@@ -352,8 +362,8 @@ def build_parser() -> argparse.ArgumentParser:
             self.exit(3, "%s: error: %s\n" % (self.prog, message))
 
     parser = _Parser(
-        prog="secureflow-gate",
-        description="Evidence-based security gate for the SecureFlow Agent Skill.",
+        prog=_program_name(),
+        description="Evidence-driven security assessment for applications, infrastructure and AI agents.",
     )
     parser.add_argument("--version", action="version", version="secureflow-gate %s" % __version__)
     subparsers = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
@@ -387,7 +397,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     verify = subparsers.add_parser("verify-report", help="Verify report hash, file hashes, and inventory.")
     verify.add_argument("--report", required=True, help="Report JSON path.")
-    verify.add_argument("--root", help="Override the scan root stored in the report.")
+    verify.add_argument(
+        "--root", help="Override the scan root (or firewall configuration path) stored in the report."
+    )
     verify.set_defaults(func=_cmd_verify)
 
     explain = subparsers.add_parser("explain", help="Print a rule definition as JSON.")
@@ -408,67 +420,68 @@ def build_parser() -> argparse.ArgumentParser:
     version = subparsers.add_parser("version", help="Print the gate version.")
     version.set_defaults(func=_cmd_version)
 
-    if _DETECTIONS_AVAILABLE:
-        sigma = subparsers.add_parser(
-            "generate-sigma",
-            help="Generate Sigma detection rules from a SecureFlow gate report.",
-        )
-        sigma.add_argument("--report", required=True, help="Path to a SecureFlow gate report JSON.")
-        sigma.add_argument("--out", required=True, help="Output directory for Sigma rules.")
-        sigma.add_argument(
-            "--format",
-            dest="sigma_format",
-            choices=("yaml", "json"),
-            default="yaml",
-            help="Output format for generated rules.",
-        )
-        sigma.set_defaults(func=_cmd_generate_sigma)
+    sigma = subparsers.add_parser(
+        "generate-sigma",
+        help="Generate Sigma detection rules from a SecureFlow gate report.",
+    )
+    sigma.add_argument("--report", required=True, help="Path to a SecureFlow gate report JSON.")
+    sigma.add_argument("--out", required=True, help="Output directory for Sigma rules.")
+    sigma.add_argument(
+        "--format",
+        dest="sigma_format",
+        choices=("yaml", "json"),
+        default="yaml",
+        help="Output format for generated rules.",
+    )
+    sigma.set_defaults(func=_cmd_generate_sigma)
 
-    if _FIREWALL_AVAILABLE:
-        audit_fw = subparsers.add_parser("audit-firewall", help="Audit a firewall configuration export (read-only).")
-        audit_fw.add_argument("--config", required=True, help="Path to the firewall configuration file.")
-        audit_fw.add_argument("--vendor", default="pfsense", choices=["pfsense"], help="Firewall vendor.")
-        audit_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
-        audit_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")
-        audit_fw.add_argument(
-            "--fail-on",
-            choices=("fail", "unverified", "never"),
-            default="fail",
-            help="Exit non-zero on FAIL, on FAIL or UNVERIFIED, or never.",
-        )
-        audit_fw.set_defaults(func=_cmd_audit_firewall)
+    audit_fw = subparsers.add_parser("audit-firewall", help="Audit a firewall configuration export (read-only).")
+    audit_fw.add_argument("--config", required=True, help="Path to the firewall configuration file.")
+    audit_fw.add_argument("--vendor", default="auto", choices=("auto",) + VENDORS, help="Firewall vendor (default: detect it).")
+    audit_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
+    audit_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")
+    audit_fw.add_argument(
+        "--fail-on",
+        choices=("fail", "unverified", "never"),
+        default="fail",
+        help="Exit non-zero on FAIL, on FAIL or UNVERIFIED, or never.",
+    )
+    audit_fw.set_defaults(func=_cmd_audit_firewall)
 
-        plan_fw = subparsers.add_parser("plan-firewall", help="Audit and generate a remediation plan (read-only).")
-        plan_fw.add_argument("--config", required=True, help="Path to the firewall configuration file.")
-        plan_fw.add_argument("--vendor", default="pfsense", choices=["pfsense"], help="Firewall vendor.")
-        plan_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
-        plan_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")
-        plan_fw.add_argument("--changes", help="Write proposed changes JSON to this path.")
-        plan_fw.add_argument(
-            "--fail-on",
-            choices=("fail", "unverified", "never"),
-            default="fail",
-            help="Exit non-zero on FAIL, on FAIL or UNVERIFIED, or never.",
-        )
-        plan_fw.set_defaults(func=_cmd_plan_firewall)
+    plan_fw = subparsers.add_parser("plan-firewall", help="Audit and generate a remediation plan (read-only).")
+    plan_fw.add_argument("--config", required=True, help="Path to the firewall configuration file.")
+    plan_fw.add_argument("--vendor", default="auto", choices=("auto",) + VENDORS, help="Firewall vendor (default: detect it).")
+    plan_fw.add_argument("--edits", help="Write an edit request for edit-firewall to this path (every vendor).")
+    plan_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
+    plan_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")
+    plan_fw.add_argument("--changes", help="Write proposed changes JSON for apply-firewall to this path (pfSense only).")
+    plan_fw.add_argument(
+        "--fail-on",
+        choices=("fail", "unverified", "never"),
+        default="fail",
+        help="Exit non-zero on FAIL, on FAIL or UNVERIFIED, or never.",
+    )
+    plan_fw.set_defaults(func=_cmd_plan_firewall)
 
-        apply_fw = subparsers.add_parser("apply-firewall", help="Apply a remediation plan to a configuration file.")
-        apply_fw.add_argument("--config", required=True, help="Path to the original firewall configuration file.")
-        apply_fw.add_argument("--output", required=True, help="Path for the modified configuration file.")
-        apply_fw.add_argument("--vendor", default="pfsense", choices=["pfsense"], help="Firewall vendor.")
-        apply_fw.add_argument("--plan", help="JSON changes file produced by plan-firewall.")
-        apply_fw.add_argument("--backup", help="Path for the backup of the original configuration.")
-        apply_fw.add_argument("--confirm", action="store_true", help="Confirm that the plan has been reviewed and should be applied.")
-        apply_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
-        apply_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")
-        apply_fw.add_argument(
-            "--fail-on",
-            choices=("fail", "unverified", "never"),
-            default="fail",
-            help="Exit non-zero on FAIL, on FAIL or UNVERIFIED, or never.",
-        )
-        apply_fw.set_defaults(func=_cmd_apply_firewall)
+    apply_fw = subparsers.add_parser("apply-firewall", help="Apply a remediation plan to a configuration file.")
+    apply_fw.add_argument("--config", required=True, help="Path to the original firewall configuration file.")
+    apply_fw.add_argument("--output", required=True, help="Path for the modified configuration file.")
+    apply_fw.add_argument("--vendor", default="pfsense", choices=["pfsense"], help="Firewall vendor.")
+    apply_fw.add_argument("--plan", help="JSON changes file produced by plan-firewall.")
+    apply_fw.add_argument("--backup", help="Path for the backup of the original configuration.")
+    apply_fw.add_argument("--confirm", action="store_true", help="Confirm that the plan has been reviewed and should be applied.")
+    apply_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
+    apply_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")
+    apply_fw.add_argument(
+        "--fail-on",
+        choices=("fail", "unverified", "never"),
+        default="fail",
+        help="Exit non-zero on FAIL, on FAIL or UNVERIFIED, or never.",
+    )
+    apply_fw.set_defaults(func=_cmd_apply_firewall)
 
+    register_firewall_commands(subparsers)
+    register_platform_commands(subparsers)
     return parser
 
 
@@ -477,7 +490,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
-    except (GateError, PolicyError, ClaimsError, RulePackError, ReportError, ChangeError, IncidentError, OSError, ValueError) as exc:
+    except (GateError, PolicyError, ClaimsError, RulePackError, ReportError, ChangeError, IncidentError, ScanError, OSError, ValueError) as exc:
         print("secureflow-gate: %s" % exc, file=sys.stderr)
         return 3
     except KeyboardInterrupt:

@@ -11,34 +11,36 @@ based on pilot feedback, security reports, and ecosystem demand.
 4. Add depth to one ecosystem before adding shallow coverage to many.
 5. Keep the gate dependency-free and safe by default.
 
-## 0.1.x — Release candidate hardening
+## 0.3 — Evidence platform
 
-Status: current.
+Status: implemented on the development branch, not released.
 
-- [x] Portable `SKILL.md` and progressive-disclosure references.
-- [x] Six-control C#/ASP.NET Core gate with four statuses.
-- [x] Security logging analyzer that distinguishes infrastructure from events.
-- [x] MITRE ATT&CK mapping, telemetry source metadata, and Sigma rule generation.
-- [x] Detection coverage ledger in gate reports.
-- [x] pfSense firewall audit, plan, and apply commands.
-- [x] Incident response templates.
-- [x] Optional Wazuh adapter stub.
-- [x] Claims audit and contradiction detection.
-- [x] Time-bounded policy suppressions with audit evidence.
-- [x] Tamper-evident JSON report and verification command.
-- [x] Installer for five agents and optional templates.
-- [x] Buildable secure and vulnerable examples.
-- [x] Standard-library test suite and CI configuration.
-- [ ] Execute the CI matrix on hosted Windows and Ubuntu runners and publish the result.
-- [ ] Collect pilot reports from real projects and classify false positives and false negatives.
-- [ ] Add a small SARIF exporter for code-scanning integrations.
+- [x] Workspaces with application, firewall, Wazuh and agent targets, and profiles.
+- [x] Ledger, verification, comparison and accepted risks with expiry.
+- [x] Agent configuration audit, tool-call policy, recorder hook and injection probes.
+- [x] Wazuh configuration audit, event export and rules.
+- [x] SARIF, HTML, Markdown and JSON exports; gate on new findings.
+- [x] Local web console.
+- [x] OPNsense and FortiGate, packet questions, and firewall edits with preview and confirmation.
 
-## 0.2 — Detection Engineering, firewall expansion, and deeper C#
+## Next
+
+- [ ] Verify the Claude Code hook in a live session, and the probes with real agents.
+- [ ] Load the generated rules in a Wazuh test manager.
+- [ ] Import edited configurations into pfSense, OPNsense and FortiGate lab devices.
+- [ ] Run the CI workflow on hosted runners.
+- [ ] External anchor for the newest ledger entry, such as a signed Git tag.
+- [ ] Compare a log with the agent transcript to find calls that were not recorded.
+- [ ] Detect changes of MCP server definitions between assessments.
+- [ ] Collect reports from real projects and classify false results.
+
+## Application and firewall depth
 
 - [x] Curated MITRE ATT&CK mapping and Sigma generation from gate findings.
 - [ ] Improve Sigma rule fidelity for C# controls (more specific selection logic).
 - [ ] Add coverage-gap analysis by control and MITRE technique.
-- [ ] Add OPNsense firewall parser and analyzer.
+- [ ] Evaluate static routes, outbound NAT and 1:1 NAT.
+- [ ] Add further firewall vendors on the neutral model, for example PAN-OS and MikroTik.
 - [ ] Recognize `record` controllers and broaden endpoint discovery beyond conventional
   controllers and mutating minimal API methods.
 - [ ] Add object-level authorization review cues: owner/tenant parameters, `FindAsync`/query by
@@ -50,7 +52,7 @@ Status: current.
 - [ ] Add selected security-header and HTTPS-redirection checks as review-only evidence.
 - [ ] Add regression fixtures for false positives found during pilots.
 
-## 0.3 — Additional ecosystems
+## Additional ecosystems
 
 Each ecosystem starts as experimental and must include positive, negative, and not-applicable
 fixtures before it is described as supported.
@@ -62,17 +64,13 @@ fixtures before it is described as supported.
 - [ ] Go: `net/http` handlers, `database/sql` parameterization, and `os/exec` argument usage.
 - [ ] Shared secret patterns and configuration-file checks across ecosystems.
 
-## 0.4 — Evidence and integration maturity
+## Rule packs and schemas
 
-- [ ] SARIF output with rule metadata and baseline comparison.
-- [ ] GitHub code-scanning upload example and documented permissions.
-- [ ] Optional detached signatures or Sigstore signing for reports.
-- [ ] Baseline mode that reports only new findings while preserving the full inventory.
-- [ ] Machine-readable limitation and skipped-file summaries in CI annotations.
 - [ ] Rule-pack versioning and compatibility checks for third-party packs.
-- [ ] A stable JSON schema release policy and migration notes.
+- [ ] Compatibility policy and JSON Schema for the assessment record.
+- [ ] Optional Sigstore signatures for exported records.
 
-## 0.5 — Agent compatibility verification
+## Agent compatibility verification
 
 - [ ] Automated live discovery checks for each supported agent version where a headless mode is
   available.

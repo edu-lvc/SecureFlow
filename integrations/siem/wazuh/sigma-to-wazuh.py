@@ -12,7 +12,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
 # Coarse mapping from Sigma logsource product/category to Wazuh location hints.
@@ -32,6 +32,17 @@ def _escape_xml(value: str) -> str:
         .replace(">", "&gt;")
         .replace('"', "&quot;")
     )
+
+
+def _comment(value: Any) -> str:
+    """Text that is safe inside an XML comment, where "--" is not allowed."""
+    return re.sub(r"-(?=-)", "- ", str(value)).rstrip("-")
+
+
+def _pattern(value: Any) -> str:
+    """Sigma value (case-insensitive, * and ? wildcards) as an anchored PCRE2 expression."""
+    parts = {"*": ".*", "?": "."}
+    return "(?i)^%s$" % "".join(parts.get(char) or re.escape(char) for char in str(value))
 
 
 def _load_sigma(path: Path) -> Optional[Dict[str, Any]]:
@@ -110,8 +121,8 @@ def _level_to_wazuh(level: str) -> str:
     return mapping.get(level.lower(), "3")
 
 
-def _transform(sigma: Dict[str, Any]) -> List[str]:
-    rule_id = sigma.get("id", "unknown")
+def _transform(sigma: Dict[str, Any], wazuh_id: int) -> List[str]:
+    rule_id = str(sigma.get("id", "unknown"))
     title = sigma.get("title", "Untitled")
     logsource = sigma.get("logsource", {})
     detection = sigma.get("detection", {})
@@ -121,9 +132,8 @@ def _transform(sigma: Dict[str, Any]) -> List[str]:
     references = sigma.get("references", [])
 
     lines: List[str] = [
-        '  <!-- Sigma rule: %s -->' % _escape_xml(rule_id),
-        '  <rule id="%s" level="%s">' % (_escape_xml(rule_id), _level_to_wazuh(level)),
-        '    <description>%s</description>' % _escape_xml(title),
+        '  <rule id="%d" level="%s">' % (wazuh_id, _level_to_wazuh(level)),
+        '    <description>%s [%s]</description>' % (_escape_xml(title), _escape_xml(rule_id)),
     ]
 
     location = _location_hint(logsource)
@@ -133,33 +143,36 @@ def _transform(sigma: Dict[str, Any]) -> List[str]:
     # Emit simple selection matches as field hints.
     for key, value in detection.items():
         if key == "condition":
-            lines.append('    <!-- condition: %s -->' % _escape_xml(str(value)))
+            lines.append('    <!-- condition: %s -->' % _comment(value))
             continue
         if isinstance(value, dict):
             for field, pattern in value.items():
                 lines.append(
-                    '    <field name="%s">%s</field>'
-                    % (_escape_xml(str(field)), _escape_xml(str(pattern)))
+                    '    <field name="%s" type="pcre2">%s</field>'
+                    % (_escape_xml(str(field)), _escape_xml(_pattern(pattern)))
                 )
         elif isinstance(value, list):
-            lines.append('    <!-- %s selectors: %s -->' % (_escape_xml(key), _escape_xml(str(value))))
+            lines.append('    <!-- %s selectors: %s -->' % (_comment(key), _comment(value)))
 
-    for tag in tags:
-        if tag.startswith("attack.t"):
-            lines.append('    <mitre>')
-            lines.append('      <id>%s</id>' % _escape_xml(tag.split(".")[-1].upper()))
-            lines.append('    </mitre>')
+    techniques = [tag[len("attack."):].upper() for tag in tags if re.match(r"attack\.t\d", tag)]
+    if techniques:
+        lines.append('    <mitre>')
+        lines.extend('      <id>%s</id>' % _escape_xml(technique) for technique in techniques)
+        lines.append('    </mitre>')
 
     if falsepositives:
-        lines.append('    <!-- falsepositives: %s -->' % _escape_xml("; ".join(falsepositives)))
+        lines.append('    <!-- falsepositives: %s -->' % _comment("; ".join(falsepositives)))
     if references:
-        lines.append('    <!-- references: %s -->' % _escape_xml(" ".join(references)))
+        lines.append('    <!-- references: %s -->' % _comment(" ".join(references)))
 
     lines.append('  </rule>')
     return lines
 
 
-def convert(sigma_dir: str, out_path: str) -> int:
+def convert(sigma_dir: str, out_path: str, base_id: int = 100700) -> int:
+    if not 100000 <= base_id <= 119000:
+        print("sigma-to-wazuh: --base-id must be between 100000 and 119000", file=sys.stderr)
+        return 3
     source = Path(sigma_dir)
     if not source.is_dir():
         print("sigma-to-wazuh: not a directory: %s" % sigma_dir, file=sys.stderr)
@@ -169,13 +182,15 @@ def convert(sigma_dir: str, out_path: str) -> int:
         '<!-- Review before deploying to a Wazuh manager -->',
         '<group name="secureflow,">',
     ]
+    next_id = base_id
     for path in sorted(source.iterdir()):
         if path.suffix.lower() not in (".yml", ".yaml", ".json"):
             continue
         sigma = _load_sigma(path)
         if not sigma:
             continue
-        rules.extend(_transform(sigma))
+        rules.extend(_transform(sigma, next_id))
+        next_id += 1
     rules.append('</group>')
     Path(out_path).write_text("\n".join(rules) + "\n", encoding="utf-8")
     print("Wazuh rule stubs written to %s" % Path(out_path).resolve())
@@ -186,8 +201,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Convert SecureFlow Sigma rules to Wazuh XML stubs.")
     parser.add_argument("--sigma-out", required=True, help="Directory containing Sigma rules.")
     parser.add_argument("--out", required=True, help="Output Wazuh XML file.")
+    parser.add_argument("--base-id", type=int, default=100700, help="First Wazuh rule id (default: 100700).")
     args = parser.parse_args(argv)
-    return convert(args.sigma_out, args.out)
+    return convert(args.sigma_out, args.out, args.base_id)
 
 
 if __name__ == "__main__":

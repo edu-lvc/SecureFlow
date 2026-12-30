@@ -1,5 +1,62 @@
 # Usage
 
+Examples use the installed `secureflow` command. From a checkout, use
+`python skill/secureflow/scripts/secureflow-gate.py` instead. `secureflow-gate` is an alias.
+
+## Workspace commands
+
+| Command | Purpose |
+| --- | --- |
+| `init` | Create `secureflow.json` from recognized files |
+| `assess` | Evaluate all targets, or those of one profile, and store the result |
+| `history` | List stored assessments |
+| `verify` | Check integrity, inputs and age of an assessment |
+| `compare` | Show new and resolved findings between two assessments |
+| `export` | Write a report or a file for another tool |
+| `serve` | Open the local console |
+
+```bash
+secureflow init --name "Orders platform"
+secureflow assess --profile infrastructure --fail-on unverified
+secureflow history
+secureflow verify --json
+secureflow compare --base SFA-20260101T080000Z-0a1b2c3d
+secureflow export --format sarif --output results.sarif
+secureflow serve --port 8765 --read-only
+```
+
+`assess --fail-on` decides the exit code:
+
+| Value | Exit |
+| --- | --- |
+| `fail` (default) | 1 for any failure, 2 if a target could not be read |
+| `unverified` | Also 2 for any `UNVERIFIED` |
+| `new` | 1 only for failures the baseline does not have, 2 if a target could not be read |
+| `never` | 0 whenever the assessment completes |
+
+The baseline is the previous assessment with the same profile, or the one given with
+`--baseline`. `verify` exits with 0 only for `TRUSTED`, otherwise with 4.
+
+## Single audits
+
+These need no workspace and store nothing. All accept `--json` and `--fail-on`.
+
+```bash
+secureflow audit-agent --path .
+secureflow audit-wazuh --config ossec.conf
+secureflow audit-trace --trace calls.jsonl --policy agent-policy.json
+secureflow audit-probes --manifest probes/manifest.json --trace calls.jsonl
+```
+
+[Integrations](integrations.md) explains how to record calls and create probes.
+
+## Check catalog
+
+```bash
+secureflow checks --domain wazuh
+secureflow checks --id AGT-PERM-002
+```
+
 ## Start with the skill
 
 Invoke `secureflow` through your agent before changing security-relevant code. The agent should:
@@ -216,45 +273,32 @@ For a stricter pipeline, run `verify-report` as a separate step and store the re
 artifact. The report hashes let reviewers confirm that the evidence was not changed after the
 scan.
 
-## Firewall audit
+## Firewall
 
-SecureFlow can audit firewall configuration exports. Only **pfSense** is implemented in this
-release. The audit is read-only unless you explicitly use `apply-firewall`.
-
-### Audit
+pfSense, OPNsense and FortiGate files are detected automatically. The [firewall guide](firewall.md)
+describes the edit request, the checks and the limits.
 
 ```bash
-python skill/secureflow/scripts/secureflow-gate.py audit-firewall \
-  --config firewall-config.xml \
-  --vendor pfsense \
-  --report firewall-report.json \
-  --markdown firewall-report.md
+secureflow audit-firewall --config config.xml --report firewall.json --markdown firewall.md
+secureflow show-firewall --config config.xml
+secureflow test-firewall --config config.xml --from internet --to firewall --port 443
+secureflow plan-firewall --config config.xml --edits edit.json
+secureflow edit-firewall --config config.xml --edits edit.json
+secureflow edit-firewall --config config.xml --edits edit.json --output config-new.xml --confirm <hash>
 ```
 
-### Plan
+Only `edit-firewall` with `--confirm` writes a configuration, always to a new file.
+
+### Earlier pfSense plan format
 
 ```bash
-python skill/secureflow/scripts/secureflow-gate.py plan-firewall \
-  --config firewall-config.xml \
-  --vendor pfsense \
-  --changes firewall-changes.json \
-  --report firewall-plan.json
+secureflow plan-firewall --config config.xml --changes changes.json
+secureflow apply-firewall --config config.xml --plan changes.json --output config-new.xml \
+  --backup config.xml.bak --confirm
 ```
 
-### Apply
-
-```bash
-python skill/secureflow/scripts/secureflow-gate.py apply-firewall \
-  --config firewall-config.xml \
-  --output firewall-config-hardened.xml \
-  --vendor pfsense \
-  --plan firewall-changes.json \
-  --backup firewall-config.xml.bak \
-  --confirm
-```
-
-`apply-firewall` always requires `--confirm`. It writes a new configuration file, backs up the
-original, and re-audits the result.
+`apply-firewall` writes a new file, backs up the original and audits the result again. It does not have
+the checks of `edit-firewall`.
 
 ## Detection Engineering
 
@@ -285,8 +329,8 @@ findings with a curated MITRE mapping and a telemetry source produce a rule.
 
 ### Wazuh adapter
 
-The optional stub at `integrations/siem/wazuh/sigma-to-wazuh.py` converts Sigma rules to Wazuh XML
-rule stubs. It does not install rules into a manager and does not replace native Wazuh rule logic.
+The optional script `integrations/siem/wazuh/sigma-to-wazuh.py` converts Sigma rules to Wazuh rule
+drafts with numeric ids from `--base-id`. It does not install rules into a manager and does not replace native Wazuh rule logic.
 
 ```bash
 python integrations/siem/wazuh/sigma-to-wazuh.py \
@@ -299,7 +343,7 @@ python integrations/siem/wazuh/sigma-to-wazuh.py \
 Create a local copy of the incident response templates:
 
 ```bash
-python skill/secureflow/scripts/secureflow-gate.py init-incident --output incident-2026-11-22
+python skill/secureflow/scripts/secureflow-gate.py init-incident --output incident-notes
 ```
 
 The command writes `incident-response-template.md`, `ioc-template.md`, and `timeline-template.md`.

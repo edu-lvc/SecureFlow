@@ -55,7 +55,9 @@ The installer copies the entire skill, validates the installed `SKILL.md`, and w
   `.github/instructions/secureflow.instructions.md`.
 - `copilot/secureflow.prompt.md` — optional reusable prompt file. Copy it to
   `.github/prompts/secureflow.prompt.md`.
-- `claude-code/README.md` — Claude Code-specific invocation notes. No hook is required.
+- `claude-code/README.md` — Claude Code-specific notes. No hook is required for the skill.
+- `claude-code/settings-hook.example.json` — optional hook that records tool calls.
+- `siem/wazuh/` — optional converter from Sigma rules to Wazuh rule drafts.
 - `github-actions/secureflow.yml` — CI workflow that runs the deterministic gate.
 
 These optional files are templates, not automatically tested behavior. They do not expand the

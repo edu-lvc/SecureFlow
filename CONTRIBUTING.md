@@ -24,9 +24,12 @@ Requirements:
 Run the full suite from the repository root:
 
 ```bash
-python -m unittest discover -s tests -v
+python tests/run_parallel.py
 python tests/ci_gate_smoke.py
 ```
+
+The [developer guide](docs/development/DEVELOPER_GUIDE.md) explains the code and how to add checks and
+targets.
 
 Build the reference applications:
 
@@ -56,7 +59,8 @@ On Linux or macOS, use `.venv-package/bin/python` and `.venv-package/bin/securef
 | `examples/` | Buildable secure and intentionally vulnerable ASP.NET Core applications. |
 | `integrations/` | Installer and optional agent-specific templates. |
 | `tests/` | Standard-library `unittest` suite and fixtures. |
-| `docs/` | Architecture, installation, usage, testing, research, limitations, and roadmap. |
+| `docs/` | Documentation, sample results and development records. |
+| `tools/` | Generator of the check reference. |
 
 ## Adding or changing a rule
 
@@ -136,7 +140,7 @@ committed by mistake, rotate it first; removing the file is not sufficient.
 ## Pull request checklist
 
 - [ ] The change has a focused purpose and an English description.
-- [ ] `python -m unittest discover -s tests -v` passes.
+- [ ] `python tests/run_parallel.py` and `ruff check skill integrations tests tools` pass.
 - [ ] `python tests/ci_gate_smoke.py` passes.
 - [ ] Both example applications build, if the change affects C# parsing or examples.
 - [ ] New rules have positive and negative tests.

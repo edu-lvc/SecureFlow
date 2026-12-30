@@ -11,8 +11,7 @@ from pathlib import Path
 from tests.support import scan, temporary_project
 
 from secureflow_gate.engine import run_scan
-from secureflow_gate.policy import apply_policy, load_policy
-from secureflow_gate.model import Status
+from secureflow_gate.policy import load_policy
 
 
 POLICY = {
@@ -69,7 +68,6 @@ class PolicyTests(unittest.TestCase):
 
     def test_suppression_never_upgrades_unverified(self) -> None:
         """Only FAIL findings can be suppressed; UNVERIFIED checks stay UNVERIFIED."""
-        from secureflow_gate.engine import run_scan
 
         project = {
             "Program.cs": """var builder = WebApplication.CreateBuilder(args);

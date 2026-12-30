@@ -1,5 +1,20 @@
 # Installation
 
+The recommended way to use the assessment platform is the Python package. The agent skill is
+installed separately and contains the same code.
+
+## Install the command
+
+```bash
+python -m pip install .
+secureflow version
+```
+
+Use a virtual environment or `pipx install .` to keep it separate from other packages. The package
+has no dependencies. To remove it, run `python -m pip uninstall secureflow-gate`.
+
+Continue with the [quick start](quickstart.md). The rest of this page is about the agent skill.
+
 ## Requirements
 
 - **Gate:** Python 3.9 or newer. No third-party Python packages are required.
@@ -117,17 +132,6 @@ from this repository without installing the skill:
 python skill/secureflow/scripts/secureflow-gate.py scan \
   --root examples/csharp-secure/SecureOrders.Api
 ```
-
-### Optional Python package
-
-The gate can also be installed as a console script:
-
-```bash
-python -m pip install .
-secureflow-gate version
-```
-
-The installer is not required for the package. If you use only the copied skill, skip this step.
 
 ## 5. Verify the installation
 

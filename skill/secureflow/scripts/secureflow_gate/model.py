@@ -97,6 +97,8 @@ class Finding:
     suppression: Optional[Dict[str, Any]] = None
     mitre_attack: List[str] = field(default_factory=list)
     telemetry_sources: List[str] = field(default_factory=list)
+    # Exact element paths in the audited document. Used for planning, never serialized.
+    locators: List[str] = field(default_factory=list)
 
     @property
     def fingerprint(self) -> str:

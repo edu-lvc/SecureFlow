@@ -1,0 +1,4 @@
+SFA-20261230T035358Z-50764e48: TRUSTED
+Recorded status: PASS   effective status: PASS
+Signature: not checked   evidence valid until: 2027-01-29T03:53:58+00:00
+Ledger entry: c8d26604605b7240065d82c15db37a8b5b683a1ac5abbe91b7bd1509f1d6f970

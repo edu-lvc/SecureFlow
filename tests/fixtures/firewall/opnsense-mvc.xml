@@ -1,0 +1,171 @@
+<?xml version="1.0"?>
+<!-- Synthetic OPNsense configuration for SecureFlow tests. Not a real device. -->
+<opnsense>
+  <version>25.7</version>
+  <system>
+    <hostname>opn-lab</hostname>
+    <domain>example.test</domain>
+    <timeservers>0.opnsense.pool.ntp.org 1.opnsense.pool.ntp.org</timeservers>
+    <webgui>
+      <protocol>https</protocol>
+    </webgui>
+    <ssh>
+      <enabled>enabled</enabled>
+      <port>22</port>
+    </ssh>
+    <user>
+      <name>root</name>
+      <password>$2y$10$SYNTHETIC-HASH-DO-NOT-LEAK</password>
+    </user>
+  </system>
+  <interfaces>
+    <wan>
+      <enable>1</enable>
+      <if>vtnet0</if>
+      <descr>WAN</descr>
+      <ipaddr>203.0.113.10</ipaddr>
+      <subnet>24</subnet>
+      <gateway>WAN_GW</gateway>
+      <blockpriv>1</blockpriv>
+    </wan>
+    <lan>
+      <enable>1</enable>
+      <if>vtnet1</if>
+      <descr>LAN</descr>
+      <ipaddr>10.0.0.1</ipaddr>
+      <subnet>24</subnet>
+    </lan>
+    <opt1>
+      <enable>1</enable>
+      <if>vtnet2</if>
+      <descr>DMZ</descr>
+      <ipaddr>10.0.10.1</ipaddr>
+      <subnet>24</subnet>
+    </opt1>
+  </interfaces>
+  <filter/>
+  <nat>
+    <outbound>
+      <mode>automatic</mode>
+    </outbound>
+    <rule uuid="0a0a0a0a-0000-4000-8000-000000000001">
+      <disabled>0</disabled>
+      <sequence>1</sequence>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>tcp</protocol>
+      <source>
+        <network>any</network>
+      </source>
+      <destination>
+        <network>wanip</network>
+        <port>443</port>
+      </destination>
+      <target>10.0.10.20</target>
+      <local-port>8443</local-port>
+      <descr>Publish web server</descr>
+    </rule>
+  </nat>
+  <OPNsense>
+    <Firewall>
+      <Alias version="1.0.1">
+        <aliases>
+          <alias uuid="0b0b0b0b-0000-4000-8000-000000000001">
+            <enabled>1</enabled>
+            <name>WEB_SERVERS</name>
+            <type>host</type>
+            <content>10.0.10.20
+10.0.10.21</content>
+            <description>Web servers</description>
+          </alias>
+          <alias uuid="0b0b0b0b-0000-4000-8000-000000000002">
+            <enabled>1</enabled>
+            <name>WEB_PORTS</name>
+            <type>port</type>
+            <content>80
+8443</content>
+            <description>Web ports</description>
+          </alias>
+          <alias uuid="0b0b0b0b-0000-4000-8000-000000000003">
+            <enabled>1</enabled>
+            <name>BLOCKLIST</name>
+            <type>urltable</type>
+            <content>https://lists.example.test/drop.txt</content>
+            <description>Remote list</description>
+          </alias>
+        </aliases>
+      </Alias>
+      <Filter version="1.0.4">
+        <rules>
+          <rule uuid="0c0c0c0c-0000-4000-8000-000000000003">
+            <enabled>1</enabled>
+            <sequence>300</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>opt1</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>opt1</source_net>
+            <destination_net>any</destination_net>
+            <description>DMZ to Internet</description>
+          </rule>
+          <rule uuid="0c0c0c0c-0000-4000-8000-000000000002">
+            <enabled>1</enabled>
+            <sequence>200</sequence>
+            <action>block</action>
+            <quick>1</quick>
+            <interface>opt1</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>opt1</source_net>
+            <destination_net>lan</destination_net>
+            <log>1</log>
+            <description>Isolate DMZ</description>
+          </rule>
+          <rule uuid="0c0c0c0c-0000-4000-8000-000000000001">
+            <enabled>1</enabled>
+            <sequence>100</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP</protocol>
+            <source_net>any</source_net>
+            <destination_net>WEB_SERVERS</destination_net>
+            <destination_port>WEB_PORTS</destination_port>
+            <description>Published web</description>
+          </rule>
+          <rule uuid="0c0c0c0c-0000-4000-8000-000000000004">
+            <enabled>1</enabled>
+            <sequence>400</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>lan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet46</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>lan</source_net>
+            <destination_net>any</destination_net>
+            <description>LAN to any</description>
+          </rule>
+        </rules>
+      </Filter>
+    </Firewall>
+    <Syslog version="1.0.2">
+      <general>
+        <enabled>1</enabled>
+      </general>
+      <destinations>
+        <destination uuid="0d0d0d0d-0000-4000-8000-000000000001">
+          <enabled>1</enabled>
+          <transport>tls4</transport>
+          <hostname>10.0.0.50</hostname>
+          <port>6514</port>
+        </destination>
+      </destinations>
+    </Syslog>
+  </OPNsense>
+</opnsense>

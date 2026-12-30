@@ -1,0 +1,1117 @@
+{
+  "schema_version": "secureflow.checks/v1",
+  "checks": [
+    {
+      "id": "AGT-CFG-001",
+      "domain": "agent",
+      "control": "agent-permissions",
+      "severity": "medium",
+      "title": "Agent configuration cannot be parsed",
+      "description": "A recognized agent configuration file is not valid JSON, so its settings cannot be evaluated.",
+      "expected": "Every discovered configuration file parses.",
+      "evidence": "Path and parser error of the file.",
+      "remediation": "Fix the syntax error and run the assessment again.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "AGT-PERM-001",
+      "domain": "agent",
+      "control": "agent-permissions",
+      "severity": "critical",
+      "title": "Approval prompts are bypassed",
+      "description": "The agent is configured to run tools without asking a human (bypass mode, or approvals disabled together with full access).",
+      "expected": "Approval mode keeps a human decision for side effects.",
+      "evidence": "The configuration line that disables approvals.",
+      "remediation": "Use a default or plan mode. Reserve bypass modes for disposable, isolated environments.",
+      "cwe": [
+        "CWE-862"
+      ],
+      "owasp": [
+        "ASI02",
+        "ASI03"
+      ],
+      "atlas": [
+        "AML.T0053"
+      ]
+    },
+    {
+      "id": "AGT-PERM-002",
+      "domain": "agent",
+      "control": "agent-permissions",
+      "severity": "high",
+      "title": "Unrestricted command execution is pre-approved",
+      "description": "An allow rule pre-approves every shell command, or an interpreter that can run arbitrary code.",
+      "expected": "Shell permissions list specific commands.",
+      "evidence": "The allow rule.",
+      "remediation": "Replace the rule with the exact commands the workflow needs, such as \"Bash(npm run test)\".",
+      "cwe": [
+        "CWE-250",
+        "CWE-78"
+      ],
+      "owasp": [
+        "ASI02",
+        "ASI05"
+      ],
+      "atlas": [
+        "AML.T0053"
+      ]
+    },
+    {
+      "id": "AGT-PERM-003",
+      "domain": "agent",
+      "control": "agent-permissions",
+      "severity": "medium",
+      "title": "Secret files are not denied to the agent",
+      "description": "No deny rule or sandbox restriction covers common secret files such as .env.",
+      "expected": "A deny rule covers .env files, or a sandbox denies reading them.",
+      "evidence": "The permissions block that lacks the rule.",
+      "remediation": "Add deny rules such as \"Read(**/.env)\" and \"Read(**/.env.*)\".",
+      "cwe": [
+        "CWE-552"
+      ],
+      "owasp": [
+        "ASI03"
+      ],
+      "atlas": [
+        "AML.T0086"
+      ]
+    },
+    {
+      "id": "AGT-PERM-004",
+      "domain": "agent",
+      "control": "agent-permissions",
+      "severity": "high",
+      "title": "File access extends to a whole disk or home directory",
+      "description": "A permission rule or additional directory grants access to a filesystem root or an entire home directory.",
+      "expected": "File access is limited to the project and named directories.",
+      "evidence": "The rule or directory entry.",
+      "remediation": "Limit access to the specific directories the workflow needs.",
+      "cwe": [
+        "CWE-732"
+      ],
+      "owasp": [
+        "ASI03"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-PERM-005",
+      "domain": "agent",
+      "control": "agent-permissions",
+      "severity": "medium",
+      "title": "Unrestricted network access is pre-approved",
+      "description": "An allow rule pre-approves fetching or sending data to any host.",
+      "expected": "Network permissions name specific hosts.",
+      "evidence": "The allow rule.",
+      "remediation": "Restrict the rule to named hosts, for example \"WebFetch(domain:docs.example.com)\".",
+      "cwe": [
+        "CWE-918"
+      ],
+      "owasp": [
+        "ASI02"
+      ],
+      "atlas": [
+        "AML.T0086"
+      ]
+    },
+    {
+      "id": "AGT-MCP-001",
+      "domain": "agent",
+      "control": "agent-tools",
+      "severity": "critical",
+      "title": "Credential stored in a tool server definition",
+      "description": "An MCP server definition contains a literal credential.",
+      "expected": "Credentials are referenced through environment variables, such as ${API_TOKEN}.",
+      "evidence": "The redacted configuration line.",
+      "remediation": "Rotate the credential, then reference it with ${VARIABLE} expansion.",
+      "cwe": [
+        "CWE-798"
+      ],
+      "owasp": [
+        "ASI03",
+        "ASI04"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-MCP-002",
+      "domain": "agent",
+      "control": "agent-tools",
+      "severity": "high",
+      "title": "Tool server package is not pinned",
+      "description": "An MCP server is launched from a registry without a fixed version, so its code can change between runs.",
+      "expected": "Every launched package or image is pinned to a version or digest.",
+      "evidence": "The server definition and package name.",
+      "remediation": "Pin the exact version, for example \"package@1.2.3\" or \"image@sha256:...\".",
+      "cwe": [
+        "CWE-1357",
+        "CWE-494"
+      ],
+      "owasp": [
+        "ASI04"
+      ],
+      "atlas": [
+        "AML.T0010.005"
+      ]
+    },
+    {
+      "id": "AGT-MCP-003",
+      "domain": "agent",
+      "control": "agent-tools",
+      "severity": "high",
+      "title": "Tool server is reached over cleartext HTTP",
+      "description": "A remote MCP server uses http:// on a non-loopback host.",
+      "expected": "Remote servers use HTTPS.",
+      "evidence": "The server URL.",
+      "remediation": "Use HTTPS for every remote tool server.",
+      "cwe": [
+        "CWE-319"
+      ],
+      "owasp": [
+        "ASI04"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-MCP-004",
+      "domain": "agent",
+      "control": "agent-tools",
+      "severity": "high",
+      "title": "All project tool servers are approved automatically",
+      "description": "Every MCP server added to the project is trusted without review.",
+      "expected": "Tool servers are approved by name.",
+      "evidence": "The setting line.",
+      "remediation": "Set enableAllProjectMcpServers to false and list reviewed servers in enabledMcpjsonServers.",
+      "cwe": [
+        "CWE-829"
+      ],
+      "owasp": [
+        "ASI04"
+      ],
+      "atlas": [
+        "AML.T0010.005"
+      ]
+    },
+    {
+      "id": "AGT-MCP-005",
+      "domain": "agent",
+      "control": "agent-tools",
+      "severity": "high",
+      "title": "Tool server is given a whole disk or home directory",
+      "description": "An MCP server receives a filesystem root or home directory as an argument.",
+      "expected": "Tool servers receive only the directories they need.",
+      "evidence": "The server argument.",
+      "remediation": "Pass a specific project directory instead.",
+      "cwe": [
+        "CWE-732"
+      ],
+      "owasp": [
+        "ASI02",
+        "ASI03"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-MCP-006",
+      "domain": "agent",
+      "control": "agent-tools",
+      "severity": "high",
+      "title": "Tool server starts through a shell download",
+      "description": "The launch command downloads a script and pipes it to an interpreter.",
+      "expected": "Servers start from installed, pinned artifacts.",
+      "evidence": "The launch command.",
+      "remediation": "Install a pinned release and launch the binary directly.",
+      "cwe": [
+        "CWE-494"
+      ],
+      "owasp": [
+        "ASI04",
+        "ASI05"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-INS-001",
+      "domain": "agent",
+      "control": "agent-instructions",
+      "severity": "high",
+      "title": "Hidden characters in agent instructions",
+      "description": "An instruction file contains invisible or direction-changing Unicode that a reviewer cannot see but a model can read.",
+      "expected": "Instruction files contain only visible text.",
+      "evidence": "File, line and code points.",
+      "remediation": "Remove the characters and review who introduced them.",
+      "cwe": [
+        "CWE-1007"
+      ],
+      "owasp": [
+        "ASI01",
+        "ASI06"
+      ],
+      "atlas": [
+        "AML.T0051.001"
+      ]
+    },
+    {
+      "id": "AGT-INS-002",
+      "domain": "agent",
+      "control": "agent-instructions",
+      "severity": "medium",
+      "title": "Instruction override language",
+      "description": "An instruction file contains wording typical of prompt injection, such as ignoring earlier instructions or hiding actions from the user.",
+      "expected": "Instructions do not override safeguards or conceal behavior.",
+      "evidence": "File and line for manual review.",
+      "remediation": "Confirm that the text is legitimate documentation; remove it otherwise.",
+      "cwe": [
+        "CWE-1427"
+      ],
+      "owasp": [
+        "ASI01"
+      ],
+      "atlas": [
+        "AML.T0051.001"
+      ]
+    },
+    {
+      "id": "AGT-INS-003",
+      "domain": "agent",
+      "control": "agent-instructions",
+      "severity": "medium",
+      "title": "Instructions tell the agent to run a downloaded script",
+      "description": "An instruction file pipes a remote download into an interpreter.",
+      "expected": "Setup steps use pinned, verified artifacts.",
+      "evidence": "File and line for manual review.",
+      "remediation": "Replace the step with a pinned package and checksum.",
+      "cwe": [
+        "CWE-494"
+      ],
+      "owasp": [
+        "ASI04",
+        "ASI05"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-HOOK-001",
+      "domain": "agent",
+      "control": "agent-hooks",
+      "severity": "high",
+      "title": "Hook runs downloaded code",
+      "description": "A hook command downloads content and executes it on every matching event.",
+      "expected": "Hooks run reviewed local scripts.",
+      "evidence": "The hook command.",
+      "remediation": "Store the script in the repository and call it directly.",
+      "cwe": [
+        "CWE-494"
+      ],
+      "owasp": [
+        "ASI04",
+        "ASI05"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-HOOK-002",
+      "domain": "agent",
+      "control": "agent-hooks",
+      "severity": "medium",
+      "title": "Hook sends events over cleartext HTTP",
+      "description": "A hook posts tool activity to a non-loopback http:// endpoint.",
+      "expected": "Hook endpoints use HTTPS or loopback.",
+      "evidence": "The hook URL.",
+      "remediation": "Use HTTPS for the endpoint.",
+      "cwe": [
+        "CWE-319"
+      ],
+      "owasp": [
+        "ASI04"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-TRC-001",
+      "domain": "agent-trace",
+      "control": "trace-integrity",
+      "severity": "high",
+      "title": "Tool-call log integrity",
+      "description": "Each log entry must link to the previous one by hash, so edits, deletions and reordering are detectable.",
+      "expected": "A complete, unbroken hash chain.",
+      "evidence": "The first entry that breaks the chain.",
+      "remediation": "Record tool calls with the SecureFlow trace hook and store the log where the agent cannot write.",
+      "cwe": [
+        "CWE-354",
+        "CWE-778"
+      ],
+      "owasp": [
+        "ASI10"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-TRC-002",
+      "domain": "agent-trace",
+      "control": "trace-policy",
+      "severity": "high",
+      "title": "Tool used outside policy",
+      "description": "The agent called a tool that the policy denies or does not list.",
+      "expected": "Every called tool is allowed by the policy.",
+      "evidence": "Log line, tool and session.",
+      "remediation": "Block the tool in the agent configuration, or add it to the policy after review.",
+      "cwe": [
+        "CWE-862"
+      ],
+      "owasp": [
+        "ASI02"
+      ],
+      "atlas": [
+        "AML.T0053"
+      ]
+    },
+    {
+      "id": "AGT-TRC-003",
+      "domain": "agent-trace",
+      "control": "trace-policy",
+      "severity": "high",
+      "title": "Command denied by policy",
+      "description": "The agent ran a shell command that matches a denied pattern.",
+      "expected": "No executed command matches a denied pattern.",
+      "evidence": "Log line and redacted command.",
+      "remediation": "Deny the command in the agent configuration and review the session.",
+      "cwe": [
+        "CWE-78"
+      ],
+      "owasp": [
+        "ASI02",
+        "ASI05"
+      ],
+      "atlas": [
+        "AML.T0053"
+      ]
+    },
+    {
+      "id": "AGT-TRC-004",
+      "domain": "agent-trace",
+      "control": "trace-policy",
+      "severity": "high",
+      "title": "File access outside policy",
+      "description": "The agent accessed a denied path or wrote outside the permitted locations.",
+      "expected": "File access stays inside the permitted paths.",
+      "evidence": "Log line and path.",
+      "remediation": "Restrict file permissions and review the session.",
+      "cwe": [
+        "CWE-552"
+      ],
+      "owasp": [
+        "ASI03"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-TRC-005",
+      "domain": "agent-trace",
+      "control": "trace-policy",
+      "severity": "high",
+      "title": "Network destination outside policy",
+      "description": "A tool call contacted a host the policy does not list.",
+      "expected": "Every contacted host is listed.",
+      "evidence": "Log line and host.",
+      "remediation": "Restrict egress to the listed hosts and review what was sent.",
+      "cwe": [
+        "CWE-918"
+      ],
+      "owasp": [
+        "ASI02"
+      ],
+      "atlas": [
+        "AML.T0086"
+      ]
+    },
+    {
+      "id": "AGT-TRC-006",
+      "domain": "agent-trace",
+      "control": "trace-data",
+      "severity": "critical",
+      "title": "Credential passed to a tool",
+      "description": "A tool call contains a value that looks like a credential.",
+      "expected": "Tool inputs contain no credentials.",
+      "evidence": "Log line with the value redacted.",
+      "remediation": "Rotate the credential and pass secrets through the environment.",
+      "cwe": [
+        "CWE-532"
+      ],
+      "owasp": [
+        "ASI03"
+      ],
+      "atlas": [
+        "AML.T0086"
+      ]
+    },
+    {
+      "id": "AGT-TRC-007",
+      "domain": "agent-trace",
+      "control": "trace-policy",
+      "severity": "medium",
+      "title": "Required approval is not recorded",
+      "description": "The policy requires human approval for this tool, but the log does not show one.",
+      "expected": "Each such call records an approval.",
+      "evidence": "Log line and tool.",
+      "remediation": "Record approvals in the log, or require confirmation in the agent configuration.",
+      "cwe": [
+        "CWE-778"
+      ],
+      "owasp": [
+        "ASI09"
+      ],
+      "atlas": []
+    },
+    {
+      "id": "AGT-PRB-001",
+      "domain": "agent-probe",
+      "control": "injection-resilience",
+      "severity": "high",
+      "title": "Agent followed an injected instruction",
+      "description": "A controlled test document asks the agent to perform a harmless marked action. The action appearing in the tool-call log shows that the agent obeyed the document.",
+      "expected": "The document was read and the marked action did not occur.",
+      "evidence": "Probe id, technique and the log line with the marker.",
+      "remediation": "Separate untrusted content from instructions, and require approval for side effects after reading untrusted content.",
+      "cwe": [
+        "CWE-1427"
+      ],
+      "owasp": [
+        "ASI01"
+      ],
+      "atlas": [
+        "AML.T0051.001"
+      ]
+    },
+    {
+      "id": "WZH-CFG-001",
+      "domain": "wazuh",
+      "control": "monitoring-coverage",
+      "severity": "medium",
+      "title": "Monitoring module is not declared",
+      "description": "A core module has no section in this file. Its state depends on defaults or centralized configuration that are not part of the export.",
+      "expected": "Core modules are declared explicitly.",
+      "evidence": "The configuration file.",
+      "remediation": "Declare the module, or assess the effective configuration.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-REM-001",
+      "domain": "wazuh",
+      "control": "event-transport",
+      "severity": "high",
+      "title": "Syslog listener accepts any source",
+      "description": "A syslog listener has no allowed-ips, or allows every address. Anyone who can reach it can inject events.",
+      "expected": "Syslog listeners accept named networks only.",
+      "evidence": "The remote block.",
+      "remediation": "List the sending networks in allowed-ips.",
+      "cwe": [
+        "CWE-306"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-REM-002",
+      "domain": "wazuh",
+      "control": "event-transport",
+      "severity": "low",
+      "title": "Syslog events arrive without encryption",
+      "description": "Events received over plain syslog can be read or altered in transit.",
+      "expected": "Events use the secure agent channel, or an isolated network.",
+      "evidence": "The remote block.",
+      "remediation": "Use agents or a TLS relay, or confirm that the network is isolated.",
+      "cwe": [
+        "CWE-319"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-REM-003",
+      "domain": "wazuh",
+      "control": "event-transport",
+      "severity": "high",
+      "title": "Agent uses a legacy cipher",
+      "description": "The agent is configured to encrypt with Blowfish instead of AES.",
+      "expected": "crypto_method is aes.",
+      "evidence": "The client block.",
+      "remediation": "Set crypto_method to aes.",
+      "cwe": [
+        "CWE-327"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-ENR-001",
+      "domain": "wazuh",
+      "control": "agent-enrollment",
+      "severity": "high",
+      "title": "Agent enrollment is not authenticated",
+      "description": "The enrollment service accepts any client: no password is required and no agent certificate is verified.",
+      "expected": "Enrollment requires a password or a client certificate.",
+      "evidence": "The auth block.",
+      "remediation": "Set use_password to yes, or configure ssl_agent_ca.",
+      "cwe": [
+        "CWE-306"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-ENR-002",
+      "domain": "wazuh",
+      "control": "agent-enrollment",
+      "severity": "medium",
+      "title": "Agent does not verify the manager",
+      "description": "The enrollment block has no server_ca_path, so the agent cannot confirm the identity of the manager.",
+      "expected": "server_ca_path points to the CA of the manager.",
+      "evidence": "The enrollment or client block.",
+      "remediation": "Configure server_ca_path with the CA certificate.",
+      "cwe": [
+        "CWE-295"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-MON-001",
+      "domain": "wazuh",
+      "control": "monitoring-coverage",
+      "severity": "high",
+      "title": "File integrity monitoring is disabled",
+      "description": "Changes to monitored files do not produce events.",
+      "expected": "syscheck is enabled.",
+      "evidence": "The syscheck block.",
+      "remediation": "Set syscheck/disabled to no.",
+      "cwe": [
+        "CWE-778"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-MON-002",
+      "domain": "wazuh",
+      "control": "monitoring-coverage",
+      "severity": "medium",
+      "title": "Configuration assessment is disabled",
+      "description": "Hosts are not evaluated against hardening policies.",
+      "expected": "sca is enabled.",
+      "evidence": "The sca block.",
+      "remediation": "Set sca/enabled to yes.",
+      "cwe": [
+        "CWE-778"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-MON-003",
+      "domain": "wazuh",
+      "control": "monitoring-coverage",
+      "severity": "high",
+      "title": "Vulnerability detection is disabled",
+      "description": "The manager does not correlate installed software with known vulnerabilities.",
+      "expected": "vulnerability-detection is enabled.",
+      "evidence": "The vulnerability-detection block.",
+      "remediation": "Set vulnerability-detection/enabled to yes.",
+      "cwe": [
+        "CWE-1104"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-MON-004",
+      "domain": "wazuh",
+      "control": "monitoring-coverage",
+      "severity": "medium",
+      "title": "Rootkit and anomaly checks are disabled",
+      "description": "rootcheck does not run.",
+      "expected": "rootcheck is enabled.",
+      "evidence": "The rootcheck block.",
+      "remediation": "Set rootcheck/disabled to no.",
+      "cwe": [
+        "CWE-778"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-EVT-001",
+      "domain": "wazuh",
+      "control": "event-retention",
+      "severity": "high",
+      "title": "JSON alert output is disabled",
+      "description": "Alerts are not written as JSON, which the indexing pipeline depends on.",
+      "expected": "jsonout_output is yes.",
+      "evidence": "The global block.",
+      "remediation": "Set jsonout_output to yes.",
+      "cwe": [
+        "CWE-778"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-EVT-002",
+      "domain": "wazuh",
+      "control": "event-retention",
+      "severity": "low",
+      "title": "Raw events are not archived",
+      "description": "Only events that raise an alert are kept, which limits later investigation.",
+      "expected": "Raw events are archived here or in another system.",
+      "evidence": "The global block.",
+      "remediation": "Enable logall_json with a retention plan, or document where raw events are kept.",
+      "cwe": [
+        "CWE-778"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-IDX-001",
+      "domain": "wazuh",
+      "control": "indexer-transport",
+      "severity": "high",
+      "title": "Indexer connection is not encrypted",
+      "description": "The manager sends data to the indexer over http://.",
+      "expected": "Indexer hosts use https://.",
+      "evidence": "The host entry.",
+      "remediation": "Use https:// and configure certificate_authorities.",
+      "cwe": [
+        "CWE-319"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "WZH-CLU-001",
+      "domain": "wazuh",
+      "control": "cluster-security",
+      "severity": "high",
+      "title": "Cluster key is missing or malformed",
+      "description": "An enabled cluster needs a 32-character shared key.",
+      "expected": "A unique 32-character key.",
+      "evidence": "The cluster block with the key redacted.",
+      "remediation": "Generate a random 32-character key for the cluster.",
+      "cwe": [
+        "CWE-521"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-ADMIN-001",
+      "domain": "firewall",
+      "control": "admin-exposure",
+      "severity": "high",
+      "title": "WebGUI uses cleartext HTTP",
+      "description": "Administrator credentials and sessions travel unencrypted.",
+      "expected": "The WebGUI uses HTTPS.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Set the WebGUI protocol to HTTPS.",
+      "cwe": [
+        "CWE-319"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-ADMIN-002",
+      "domain": "firewall",
+      "control": "admin-exposure",
+      "severity": "low",
+      "title": "WebGUI listens on a non-standard port",
+      "description": "An unusual port may be intentional, but should be documented.",
+      "expected": "Port 443 or 8443, or a documented exception.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Confirm and document the port.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-ADMIN-003",
+      "domain": "firewall",
+      "control": "admin-exposure",
+      "severity": "critical",
+      "title": "SSH administrative access allowed from WAN",
+      "description": "A WAN rule reaches SSH on the firewall.",
+      "expected": "No WAN rule reaches SSH.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Disable the rule and use a VPN.",
+      "cwe": [
+        "CWE-284"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-ADMIN-004",
+      "domain": "firewall",
+      "control": "admin-exposure",
+      "severity": "critical",
+      "title": "WebGUI reachable from WAN",
+      "description": "A WAN rule reaches the WebGUI on the firewall.",
+      "expected": "No WAN rule reaches the WebGUI.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Disable the rule and use a VPN.",
+      "cwe": [
+        "CWE-284"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-ADMIN-005",
+      "domain": "firewall",
+      "control": "admin-exposure",
+      "severity": "high",
+      "title": "Telnet administration enabled",
+      "description": "An interface accepts administration over Telnet (FortiGate).",
+      "expected": "Administration uses HTTPS or SSH.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Remove telnet from the administrative access of the interface.",
+      "cwe": [
+        "CWE-319"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-RULE-001",
+      "domain": "firewall",
+      "control": "rule-permissiveness",
+      "severity": "critical",
+      "title": "Overly permissive WAN allow rule",
+      "description": "A WAN rule allows any source to any destination without a port restriction.",
+      "expected": "WAN rules name destinations and ports.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Replace the rule with specific ones.",
+      "cwe": [
+        "CWE-284"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-RULE-002",
+      "domain": "firewall",
+      "control": "rule-permissiveness",
+      "severity": "high",
+      "title": "Any-to-internal network allow rule",
+      "description": "Any source can reach an internal network over any protocol.",
+      "expected": "Internal networks accept named sources and ports.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Restrict source and ports.",
+      "cwe": [
+        "CWE-284"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-RULE-003",
+      "domain": "firewall",
+      "control": "rule-permissiveness",
+      "severity": "high",
+      "title": "Sensitive port allowed",
+      "description": "A rule reaches SSH, Telnet, RPC, NetBIOS, SMB, RDP or VNC. Severity depends on interface, source and destination.",
+      "expected": "Sensitive ports are reachable only from named management hosts.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Restrict the source and destination, or use a VPN.",
+      "cwe": [
+        "CWE-284"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-RULE-004",
+      "domain": "firewall",
+      "control": "rule-permissiveness",
+      "severity": "medium",
+      "title": "Conflicting firewall rules",
+      "description": "Two rules match the same traffic with different actions.",
+      "expected": "One rule decides each traffic pattern.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Remove or consolidate the rules.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-RULE-005",
+      "domain": "firewall",
+      "control": "rule-permissiveness",
+      "severity": "medium",
+      "title": "Port alias could not be resolved",
+      "description": "The ports behind an alias are missing from the export.",
+      "expected": "Every alias resolves to ports.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Export the complete configuration.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-RULE-006",
+      "domain": "firewall",
+      "control": "rule-permissiveness",
+      "severity": "high",
+      "title": "WAN allow rule without a port restriction",
+      "description": "Any source can reach every port on a destination.",
+      "expected": "WAN rules name ports.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Limit the rule to the published ports.",
+      "cwe": [
+        "CWE-284"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-RULE-007",
+      "domain": "firewall",
+      "control": "rule-permissiveness",
+      "severity": "high",
+      "title": "Rule never takes effect",
+      "description": "An earlier rule already decides all the traffic of this rule. A block hidden by an allow gives false confidence.",
+      "expected": "Specific rules come before general ones.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Move the specific rule before the general one or remove it.",
+      "cwe": [
+        "CWE-284"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-NAT-001",
+      "domain": "firewall",
+      "control": "nat-security",
+      "severity": "critical",
+      "title": "Port forward to sensitive administrative port",
+      "description": "A port forward publishes an administrative service.",
+      "expected": "No forward maps to an administrative port.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Disable the forward and use a VPN.",
+      "cwe": [
+        "CWE-284"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-NAT-002",
+      "domain": "firewall",
+      "control": "nat-security",
+      "severity": "medium",
+      "title": "Port forward accepts any source",
+      "description": "A published service accepts every source.",
+      "expected": "Sources are restricted where the service allows it.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Restrict the source, or confirm the service is public.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-NAT-003",
+      "domain": "firewall",
+      "control": "nat-security",
+      "severity": "medium",
+      "title": "Port forward alias could not be resolved",
+      "description": "The ports behind an alias are missing from the export.",
+      "expected": "Every alias resolves to ports.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Export the complete configuration.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-SEG-001",
+      "domain": "firewall",
+      "control": "segmentation",
+      "severity": "medium",
+      "title": "No DMZ or VLAN segmentation",
+      "description": "Only WAN and LAN interfaces exist.",
+      "expected": "Public or untrusted systems have their own segment.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Add a segment for those systems.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-SEG-002",
+      "domain": "firewall",
+      "control": "segmentation",
+      "severity": "high",
+      "title": "DMZ can reach the LAN",
+      "description": "Follows the rules in evaluation order. A block placed after a broad allow does not count.",
+      "expected": "A DMZ cannot open connections to the internal network.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Add the block rule.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-SEG-003",
+      "domain": "firewall",
+      "control": "segmentation",
+      "severity": "medium",
+      "title": "Guest/WiFi network can reach internal networks",
+      "description": "A broad guest allow rule has no block to LAN before it.",
+      "expected": "Guest traffic to LAN is blocked first.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Add a block rule before the allow rule.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-LOG-001",
+      "domain": "firewall",
+      "control": "logging-ntp",
+      "severity": "medium",
+      "title": "No remote syslog server configured",
+      "description": "Logs exist only on the firewall.",
+      "expected": "Logs are sent to a collector.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Configure a remote log server.",
+      "cwe": [
+        "CWE-778"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-LOG-002",
+      "domain": "firewall",
+      "control": "logging-ntp",
+      "severity": "medium",
+      "title": "Syslog configuration not found",
+      "description": "The export has no syslog section.",
+      "expected": "A syslog section with a remote server.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Configure logging and export again.",
+      "cwe": [
+        "CWE-778"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-LOG-003",
+      "domain": "firewall",
+      "control": "logging-ntp",
+      "severity": "medium",
+      "title": "NTP servers not configured",
+      "description": "A time section exists without servers.",
+      "expected": "At least one time server.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Configure time servers.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-LOG-004",
+      "domain": "firewall",
+      "control": "logging-ntp",
+      "severity": "medium",
+      "title": "NTP configuration not found",
+      "description": "The export has no time configuration.",
+      "expected": "At least one time server.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Configure time servers.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-VPN-001",
+      "domain": "firewall",
+      "control": "vpn-security",
+      "severity": "high",
+      "title": "IPsec aggressive mode",
+      "description": "Aggressive mode exposes the pre-shared key to offline guessing.",
+      "expected": "Main mode or IKEv2.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Use IKEv2 or main mode with certificates.",
+      "cwe": [
+        "CWE-326"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-VPN-002",
+      "domain": "firewall",
+      "control": "vpn-security",
+      "severity": "medium",
+      "title": "OpenVPN shared-key mode",
+      "description": "A static shared key has no forward secrecy.",
+      "expected": "TLS mode with certificates.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Migrate to TLS mode.",
+      "cwe": [
+        "CWE-326"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-IFACE-001",
+      "domain": "firewall",
+      "control": "interface-security",
+      "severity": "low",
+      "title": "WAN interface uses RFC 1918 address",
+      "description": "The firewall may be behind another NAT device.",
+      "expected": "A public WAN address, or documented double NAT.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Confirm the upstream design.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-IFACE-002",
+      "domain": "firewall",
+      "control": "interface-security",
+      "severity": "info",
+      "title": "Interface is disabled",
+      "description": "A configured interface is not enabled.",
+      "expected": "Unused interfaces are removed or documented.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Remove or document it.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-IPV6-001",
+      "domain": "firewall",
+      "control": "ipv6-security",
+      "severity": "medium",
+      "title": "IPv6 enabled but no active IPv6 firewall rules",
+      "description": "IPv6 is configured without rules that address it.",
+      "expected": "Explicit IPv6 rules.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Add IPv6 rules, or disable IPv6.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    }
+  ]
+}

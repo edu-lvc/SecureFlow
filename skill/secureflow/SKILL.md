@@ -4,7 +4,7 @@ description: Security workflow for AI coding agents. Use when designing, impleme
 license: MIT
 compatibility: Agent-agnostic Agent Skill. The workflow needs only file access and command execution. The optional gate requires Python 3.9+ and runs without third-party packages.
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
   standard: "Agent Skills specification"
 ---
 
@@ -92,7 +92,7 @@ Follow the phases in order. Scale the depth to the risk; do not skip evidence.
 ### Phase 4 — Review the change
 
 - Review the diff and the surrounding code, not only the added lines.
-- Use `references/checklists.md` for the five baseline controls.
+- Use `references/checklists.md` for the six baseline controls.
 - Look for missing authorization on object access, not only on routes.
 - Look for secrets in source, configuration, tests, fixtures, and CI files.
 - Look for missing security-relevant logging on authentication, authorization, and admin events.
@@ -110,15 +110,26 @@ python skill/secureflow/scripts/secureflow-gate.py scan \
   --markdown secureflow-report.md
 ```
 
-For firewall configuration exports:
+For firewall configurations (pfSense, OPNsense, FortiGate):
 
 ```bash
 python skill/secureflow/scripts/secureflow-gate.py audit-firewall \
   --config firewall-config.xml \
-  --vendor pfsense \
   --report firewall-report.json \
   --markdown firewall-report.md
 ```
+
+For a project that also has a firewall export, a Wazuh configuration or agent settings, assess all
+of them together and keep the result as evidence:
+
+```bash
+python skill/secureflow/scripts/secureflow-gate.py init
+python skill/secureflow/scripts/secureflow-gate.py assess
+python skill/secureflow/scripts/secureflow-gate.py verify
+```
+
+`init` proposes targets in `secureflow.json`; confirm the scope with the user before `assess`.
+`references/assessment.md` covers targets, agent audits and the meaning of the verdicts.
 
 If the skill is installed elsewhere, use the installed path to `scripts/secureflow-gate.py`.
 Add `--claims secureflow-claims.json` to audit agent claims. Add `--build` only when compiling
@@ -150,8 +161,8 @@ required check passed.
 - Produce the machine-readable report from the gate and a human summary.
 - Generate Sigma rules with `scan --sigma-out <dir>` when the findings have MITRE mappings and
   telemetry sources.
-- For firewall work, produce an audit report or a remediation plan (`plan-firewall`) and apply
-  changes only with explicit approval (`apply-firewall --confirm`).
+- For firewall work, read `references/firewall.md` first. Never edit a firewall file by hand: write an
+  edit request, show the user the preview of `edit-firewall`, and confirm only after approval.
 - For incidents, use `init-incident` to create response templates.
 - For every claim, include the control, status, evidence path, line, and snippet hash.
 - State limitations and residual risk explicitly.
@@ -216,7 +227,8 @@ Load only what the task needs:
 - `references/secure-coding-csharp.md` — C# and ASP.NET Core implementation guidance.
 - `references/checklists.md` — review checklists for the six baseline controls.
 - `references/gate.md` — gate architecture, rules, policy, claims, and report schema.
-- `references/firewall.md` — firewall assessment with pfSense.
+- `references/assessment.md` — workspaces, evidence verification, and agent and Wazuh audits.
+- `references/firewall.md` — auditing, questioning and safely editing firewall configurations.
 - `references/detection-engineering.md` — MITRE mapping, Sigma generation, and coverage ledger.
 - `references/incident-response.md` — incident response templates and workflow.
 - `references/agent-compatibility.md` — supported agents and installation differences.

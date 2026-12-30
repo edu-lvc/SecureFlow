@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "issues": {
+      "command": "npx",
+      "args": ["-y", "@northwind/issues-mcp@2.4.1"],
+      "env": {"ISSUES_TOKEN": "${ISSUES_TOKEN}"}
+    }
+  }
+}

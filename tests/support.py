@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -21,7 +23,6 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from secureflow_gate.engine import run_scan  # noqa: E402
-from secureflow_gate.model import Status  # noqa: E402
 
 
 def write_project(root: Path, files: Dict[str, str]) -> Path:
@@ -29,7 +30,9 @@ def write_project(root: Path, files: Dict[str, str]) -> Path:
     for relpath, content in files.items():
         target = root / Path(relpath)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8", newline="\n")
+        # Path.write_text has no newline argument before Python 3.10.
+        with target.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
     return root
 
 
@@ -60,6 +63,23 @@ def run_cli(*args: str, cwd: Optional[Path] = None) -> subprocess.CompletedProce
         errors="replace",
         timeout=180,
     )
+
+
+def run_cli_in_process(*args: str, cwd: Path) -> subprocess.CompletedProcess:
+    """Like :func:`run_cli` without starting an interpreter. ``test_cli`` covers the launcher."""
+    from secureflow_gate.cli import main
+
+    out, err, previous = io.StringIO(), io.StringIO(), os.getcwd()
+    os.chdir(str(cwd))
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = main(list(args))
+            except SystemExit as exc:
+                code = int(exc.code or 0)
+    finally:
+        os.chdir(previous)
+    return subprocess.CompletedProcess(list(args), code, out.getvalue(), err.getvalue())
 
 
 def load_json(path: Path):

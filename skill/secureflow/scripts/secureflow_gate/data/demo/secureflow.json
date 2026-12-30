@@ -1,0 +1,19 @@
+{
+  "schema_version": "secureflow.workspace/v1",
+  "name": "Northwind Orders (synthetic demo)",
+  "owner": "Demo security team",
+  "scope": "Order API, perimeter firewall, SIEM manager and coding agent of a fictional company. All data is synthetic.",
+  "evidence_ttl_days": 30,
+  "targets": [
+    {"id": "orders-api", "kind": "application", "path": "app", "description": "ASP.NET Core order service"},
+    {"id": "edge-firewall", "kind": "pfsense", "path": "infrastructure/pfsense.xml", "description": "Perimeter firewall export"},
+    {"id": "siem", "kind": "wazuh", "path": "siem/ossec.conf", "description": "Wazuh manager"},
+    {"id": "coding-agent", "kind": "agent", "path": "agent", "description": "Agent settings, tools and instructions"},
+    {"id": "agent-activity", "kind": "agent-trace", "path": "activity/tool-calls.jsonl", "policy": "agent-policy.json", "description": "Recorded tool calls"},
+    {"id": "injection-test", "kind": "agent-probe", "path": "activity/probes/manifest.json", "trace": "activity/probe-run.jsonl", "description": "Controlled prompt-injection run"}
+  ],
+  "profiles": {
+    "infrastructure": ["edge-firewall", "siem"],
+    "agents": ["coding-agent", "agent-activity", "injection-test"]
+  }
+}

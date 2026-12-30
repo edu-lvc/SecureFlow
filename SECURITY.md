@@ -7,7 +7,7 @@ policy covers vulnerabilities in SecureFlow itself and explains how to report th
 
 | Version | Supported |
 | --- | --- |
-| `0.1.x` | Yes, release candidate |
+| Latest release | Yes |
 | Older versions | No |
 
 ## Reporting a vulnerability
@@ -41,13 +41,17 @@ from logs and screenshots.
 In scope:
 
 - gate bypasses or false `PASS` results caused by parser, rule, policy, claim, or report logic;
-- report integrity flaws, including hash or path handling weaknesses;
+- integrity flaws in reports, assessment records, the ledger or tool-call logs;
+- access to the local console without its token, or reading files outside the workspace through it;
+- a recorder hook that lets a call continue unrecorded without `--best-effort`;
 - path traversal, symlink escape, or unsafe file handling in the scanner or installer;
 - unintended execution of target code;
 - secret leakage through reports, logs, fixtures, or generated artifacts;
 - installer behavior that writes outside its documented destination;
 - vulnerabilities in the reference applications that are not intentional (the vulnerable
   application is intentionally insecure and is out of scope).
+
+The [security model](docs/security-model.md) describes trust boundaries and known limits.
 
 Out of scope:
 

@@ -7,10 +7,9 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional
 
-from . import REPORT_SCHEMA
-from .model import Status
+from . import FIREWALL_REPORT_SCHEMA, REPORT_SCHEMA
 from .scanner import scan_tree
 
 
@@ -33,6 +32,13 @@ def _without_report_hash(report: Dict[str, Any]) -> Dict[str, Any]:
     if isinstance(scan, dict):
         scan.pop("started_at", None)
         scan.pop("finished_at", None)
+    if clone.get("schema_version") == FIREWALL_REPORT_SCHEMA:
+        verification = clone.get("verification")
+        nested = verification.get("report") if isinstance(verification, dict) else None
+        for item in (clone, nested):
+            if isinstance(item, dict):
+                item.pop("started_at", None)
+                item.pop("finished_at", None)
     return clone
 
 
@@ -243,6 +249,27 @@ class VerificationResult:
     report: Optional[Dict[str, Any]] = None
 
 
+def _verify_firewall(report: Dict[str, Any], config_override: Optional[str]) -> VerificationResult:
+    """Verify a firewall report against the configuration file it was produced from."""
+    errors: List[str] = []
+    integrity = report.get("integrity") if isinstance(report.get("integrity"), dict) else {}
+    config = report.get("config") if isinstance(report.get("config"), dict) else {}
+    if not integrity.get("report_sha256"):
+        errors.append("Report has no report_sha256")
+    elif integrity["report_sha256"] != compute_report_sha256(report):
+        errors.append("Report SHA-256 does not match the report content")
+    source = config_override or config.get("path")
+    if not isinstance(source, str) or not source:
+        errors.append("Report has no configuration path")
+    elif not Path(source).is_file():
+        errors.append("Configuration file is missing: %s" % source)
+    else:
+        data = Path(source).read_bytes()
+        if hashlib.sha256(data).hexdigest() != config.get("sha256"):
+            errors.append("Configuration content changed: %s" % source)
+    return VerificationResult(not errors, errors, [], report)
+
+
 def verify_report(path: str, root_override: Optional[str] = None) -> VerificationResult:
     report_path = Path(path)
     if not report_path.is_file():
@@ -251,8 +278,10 @@ def verify_report(path: str, root_override: Optional[str] = None) -> Verificatio
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         return VerificationResult(False, ["Report is not valid JSON: %s" % exc])
+    if isinstance(report, dict) and report.get("schema_version") == FIREWALL_REPORT_SCHEMA:
+        return _verify_firewall(report, root_override)
     if not isinstance(report, dict) or report.get("schema_version") != REPORT_SCHEMA:
-        return VerificationResult(False, ["Report schema_version must be %s" % REPORT_SCHEMA])
+        return VerificationResult(False, ["Report schema_version must be %s or %s" % (REPORT_SCHEMA, FIREWALL_REPORT_SCHEMA)])
 
     integrity = report.get("integrity", {})
     if not isinstance(integrity, dict):

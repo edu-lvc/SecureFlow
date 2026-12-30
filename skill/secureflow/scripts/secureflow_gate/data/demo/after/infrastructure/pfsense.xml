@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<!-- Synthetic configuration. Addresses come from documentation ranges. -->
+<pfsense>
+  <version>23.3</version>
+  <system>
+    <hostname>edge-fw</hostname>
+    <domain>northwind.example</domain>
+    <webgui><protocol>https</protocol></webgui>
+    <timeservers>0.pool.ntp.org 1.pool.ntp.org</timeservers>
+  </system>
+  <interfaces>
+    <wan><enable/><if>igb0</if><descr>WAN</descr><ipaddr>203.0.113.10</ipaddr><subnet>28</subnet></wan>
+    <lan><enable/><if>igb1</if><descr>LAN</descr><ipaddr>10.20.0.1</ipaddr><subnet>24</subnet></lan>
+    <opt1><enable/><if>igb2</if><descr>DMZ</descr><ipaddr>10.20.50.1</ipaddr><subnet>24</subnet></opt1>
+  </interfaces>
+  <filter>
+    <rule>
+      <type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+      <source><any/></source>
+      <destination><address>10.20.50.20</address><port>443</port></destination>
+      <descr>Web server, HTTPS only</descr>
+    </rule>
+    <rule>
+      <type>block</type><interface>opt1</interface><ipprotocol>inet</ipprotocol><protocol>any</protocol>
+      <source><any/></source><destination><network>lan</network></destination>
+      <descr>DMZ must not reach LAN</descr>
+    </rule>
+    <rule>
+      <type>pass</type><interface>lan</interface><ipprotocol>inet</ipprotocol><protocol>any</protocol>
+      <source><network>lan</network></source><destination><any/></destination>
+      <descr>LAN to any</descr>
+    </rule>
+  </filter>
+  <syslog><remoteserver>10.20.0.40:514</remoteserver></syslog>
+</pfsense>

@@ -26,32 +26,30 @@ class ConfigParseError(FirewallError):
     pass
 
 
-_SENSITIVE_TAGS = (
-    "password",
-    "secret",
-    "priv",
-    "key",
-    "sharedkey",
-    "pre-shared-key",
-    "psk",
-    "token",
-    "apikey",
-    "api_key",
-    "privatekey",
-    "bcrypt-hash",
+_SENSITIVE_TAG = re.compile(
+    r"(?i)(passw(or)?d|passwd|_pass$|^pass$|secret|psk|pre-?shared|shared_?key|^priv|^prv$|"
+    r"private|token|api_?key|^key$|bindpw|community$|(^|[-_])hash$|^tls$|credential)"
 )
+_LEAF = re.compile(r"<([A-Za-z0-9_.:-]+)([^>]*)>((?:<!\[CDATA\[.*?\]\]>|[^<])*)(</\1>|$)", re.DOTALL)
+
+
+def is_sensitive_tag(tag: str) -> bool:
+    return bool(_SENSITIVE_TAG.search(tag))
 
 
 def redact_config_snippet(snippet: str) -> str:
-    """Mask sensitive tag contents in XML snippets."""
-    for tag in _SENSITIVE_TAGS:
-        snippet = re.sub(
-            r"(<%s\b[^>]*>).*?(</%s>)" % (tag, tag),
-            r"\1***REDACTED***\2",
-            snippet,
-            flags=re.IGNORECASE | re.DOTALL,
-        )
-    return snippet
+    """Mask the contents of credential-bearing XML elements.
+
+    An element whose closing tag was lost to truncation is masked as well.
+    """
+
+    def mask(match: "re.Match[str]") -> str:
+        tag, attributes, value, closing = match.groups()
+        if attributes.endswith("/") or not value.strip() or not is_sensitive_tag(tag):
+            return match.group(0)
+        return "<%s%s>***REDACTED***%s" % (tag, attributes, closing)
+
+    return _LEAF.sub(mask, snippet)
 
 
 @dataclass
@@ -63,7 +61,9 @@ class FirewallConfig:
     root: ET.Element
     vendor: str
     version: Optional[str]
+    data: Optional[bytes] = field(default=None, repr=False)
     _line_index: Optional[Dict[str, int]] = field(default=None, repr=False)
+    _parents: Optional[Dict[ET.Element, ET.Element]] = field(default=None, repr=False)
 
     @property
     def abspath(self) -> str:
@@ -71,11 +71,24 @@ class FirewallConfig:
 
     @property
     def sha256(self) -> str:
-        return hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+        return hashlib.sha256(self._raw).hexdigest()
 
     @property
     def size(self) -> int:
-        return len(self.text.encode("utf-8"))
+        return len(self._raw)
+
+    @property
+    def _raw(self) -> bytes:
+        """Bytes as stored on disk, so hashes match external tools such as sha256sum."""
+        return self.data if self.data is not None else self.text.encode("utf-8")
+
+    @property
+    def hostname(self) -> str:
+        return (self.root.findtext("./system/hostname") or "").strip()
+
+    @property
+    def domain(self) -> str:
+        return (self.root.findtext("./system/domain") or "").strip()
 
     def find(self, path: str) -> Optional[ET.Element]:
         return self.root.find(path)
@@ -106,11 +119,23 @@ class FirewallConfig:
         return "/".join(parts)
 
     def _parent_of(self, element: ET.Element) -> Optional[ET.Element]:
-        for parent in self.root.iter():
-            for child in parent:
-                if child is element:
-                    return parent
-        return None
+        if self._parents is None:
+            self._parents = {child: parent for parent in self.root.iter() for child in parent}
+        return self._parents.get(element)
+
+    def locator(self, element: ET.Element) -> str:
+        """Exact, 1-based ElementTree path for an element, usable with ``root.find``."""
+        parts: List[str] = []
+        node = element
+        while node is not self.root:
+            parent = self._parent_of(node)
+            if parent is None:
+                break
+            same_tag = [child for child in parent if child.tag == node.tag]
+            position = next(i for i, child in enumerate(same_tag, 1) if child is node)
+            parts.append("%s[%d]" % (node.tag, position))
+            node = parent
+        return "./" + "/".join(reversed(parts)) if parts else "."
 
     def _build_line_index(self) -> Dict[str, int]:
         """Map every element path (with sibling indices) to its opening line.
@@ -194,7 +219,9 @@ class FirewallConfig:
 
     def _snippet(self, element: ET.Element, max_length: int = 300) -> str:
         raw = ET.tostring(element, encoding="unicode")
-        raw = raw.replace("\n", " ")
+        # Redact before truncating: a cut element would otherwise lose the closing
+        # tag that marks its value as sensitive.
+        raw = redact_config_snippet(raw).replace("\n", " ")
         if len(raw) > max_length:
             raw = raw[: max_length - 3] + "..."
         return raw

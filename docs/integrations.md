@@ -155,5 +155,6 @@ secureflow plan-firewall --config config.xml --edits edit.json
 secureflow edit-firewall --config config.xml --edits edit.json
 ```
 
-The last command is a preview. The [firewall guide](firewall.md) explains how to confirm it and how an
+With Claude Code, install the [approval hook](firewall.md#require-a-person-the-claude-code-hook). The last
+command is a preview. The [firewall guide](firewall.md) explains how to confirm it and how an
 agent should use it. Test the new file on a lab device before you import it anywhere.

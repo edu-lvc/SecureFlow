@@ -84,8 +84,31 @@ The change record stores the request, the difference, the effect and both hashes
 `--commands changes.txt` also writes the equivalent CLI commands, so that you do not have to restore a
 complete backup.
 
-SecureFlow cannot know who types the hash. If an agent may run commands without approval, it can also
-confirm its own edit. Require approval for `edit-firewall --confirm` in the agent's settings.
+SecureFlow cannot know who types the hash. Install the hook below so that an agent cannot confirm its own
+edit.
+
+### Require a person: the Claude Code hook
+
+```bash
+secureflow guard-firewall --print-settings
+```
+
+Merge the printed JSON into `.claude/settings.json`. Paths are specific to your computer; to share the
+settings, replace them. The hook checks each shell and file-writing call:
+
+| Call | Result |
+| --- | --- |
+| Reading, `show-firewall`, `test-firewall`, preview | Continues |
+| `edit-firewall` with `--confirm` or `--allow` | Asks you, with a preview that the hook makes from the files |
+| The same in a mode without questions, such as `bypassPermissions` | Denied; you run the command in a terminal |
+| Wrong hash, refused edit, variables that hide the arguments | Denied |
+| `Edit`, `Write` or an MCP file tool on a firewall configuration | Denied |
+| Shell command that may change a configuration, `apply-firewall`, a script that confirms | Asks you |
+| The hook fails | Denied. A hook that cannot start or times out blocks from Claude Code 2.1.295 |
+
+The denials were verified in a live Claude Code 2.1.358 session. The question dialog was not. The hook is a
+guard rail, not a sandbox: a program that hides its purpose can still write files, and an agent that may
+edit its settings can remove the hook. Add `Edit(.claude/settings.json)` to the deny rules.
 
 ### What is refused
 

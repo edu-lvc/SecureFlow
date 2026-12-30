@@ -30,8 +30,8 @@ Run on 2026-12-29 on Windows 11.
 
 | Check | Result |
 | --- | --- |
-| Suite, Python 3.12 | 405 tests, OK, 5 skipped |
-| Suite, Python 3.9 | 405 tests, OK, 5 skipped |
+| Suite, Python 3.12 | 422 tests, OK, 5 skipped |
+| Suite, Python 3.9 | 422 tests, OK, 5 skipped |
 | Gate smoke test | Passed |
 | ruff 0.17.8 (`E9`, `F`) | No findings |
 | bandit 1.9.4 | No high findings; 3 medium (XML parsing, see below); low findings reviewed by type |
@@ -53,13 +53,14 @@ findings concern parsers that reject DOCTYPE and entity declarations before pars
 | `test_firewall_hardening.py` | 30 | Port ranges and aliases, floating rules, redaction, plans, verification |
 | `test_firewall_vendors.py` | 45 | OPNsense and FortiGate adapters, rule order, address sets, unknown answers |
 | `test_firewall_edit.py` | 67 | Edits for all three vendors, refusals, format preservation, seeded random edits, writing |
+| `test_firewall_guard.py` | 17 | Approval hook: commands, file tools, permission modes, failures |
 | `test_firewall.py` | 51 | pfSense parser, controls, evidence lines, plan and apply |
 | `test_engine.py`, `test_csharp.py`, `test_rulepacks.py` | 37 | Application auditor |
 | `test_report.py`, `test_claims.py`, `test_policy.py`, `test_cli.py` | 34 | Reports, claims, suppressions, exit codes |
 | `test_detections.py`, `test_wazuh_adapter.py`, `test_incident.py` | 20 | Sigma, converter for Wazuh, templates |
 | `test_installer.py`, `test_skill_structure.py`, `test_python_compat.py` | 17 | Installation, skill metadata, portability |
 | `test_docs.py` | 3 | Documented commands and options exist, links resolve, check reference is current |
-| **Total** | **405** | |
+| **Total** | **422** | |
 
 Longer random edit runs were done by hand: 1,651 accepted edits in the last run, with a check that no
 other object, order or section changed. A generated file with 2,000 rules took about 4 seconds to audit
@@ -93,7 +94,7 @@ and 12 seconds to edit; this is one measurement, not a benchmark.
 
 ## Not tested
 
-- Live Wazuh, firewall and agent sessions, and SARIF uploads.
+- Live Wazuh and firewall systems, agent sessions other than the approval hook, and SARIF uploads.
 - The hosted CI workflow. Linux and macOS were not run locally.
 - Fuzzing of parsers with malformed input, and very large repositories.
 - Accessibility with a screen reader. Keyboard focus, labels and contrast were considered in design

@@ -24,6 +24,8 @@ SecureFlow becomes an assessment platform. Existing commands and report formats 
 - `show-firewall` and `test-firewall`: inventory, and questions such as "can the DMZ reach the LAN?".
 - `edit-firewall`: typed edits for agents, with preview, checks and confirmation by result hash.
   `plan-firewall --edits` writes such a request from the audit findings.
+- `guard-firewall`: a Claude Code hook that makes a person approve firewall edits, shows its own preview
+  and denies direct changes to configuration files.
 - Firewall checks FW-ADMIN-004, FW-ADMIN-005, FW-RULE-005 to FW-RULE-007 and FW-NAT-003.
 
 ### Fixed

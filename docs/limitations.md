@@ -134,7 +134,8 @@ Known gaps include:
 - A rule hidden by several earlier rules together, but by none of them alone, is not reported.
 - The edit checks compare selected flows, not every possible packet. Use `expect` for the flows that
   matter to you.
-- `--confirm` proves which result was approved, not who approved it.
+- `--confirm` proves which result was approved, not who approved it. The `guard-firewall` hook asks a
+  person, for Claude Code only, and does not stop a program that hides what it does.
 - NAT and port-forward analysis looks for common risky patterns; it cannot prove that a forwarded
   service is exploitable.
 

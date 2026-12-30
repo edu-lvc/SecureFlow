@@ -64,6 +64,9 @@ protect against them.
 tools the hook matches, as long as the agent honors its hooks. An agent that can edit its own
 settings can remove the hook, so protect that file with a deny rule. A tool-call log is not signed.
 
+`guard-firewall` is a second hook. It makes a person approve firewall edits and blocks when it fails. It
+reads commands, so it cannot recognize a program that hides its purpose.
+
 ## Data handling
 
 SecureFlow makes no network requests and sends no telemetry. `scan --build` may let NuGet restore

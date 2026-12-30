@@ -48,6 +48,7 @@ class PythonCompatibilityTests(unittest.TestCase):
             "html",
             "posixpath",
             "secrets",
+            "shlex",
             "time",
             "urllib",
         }

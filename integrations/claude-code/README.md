@@ -14,6 +14,12 @@ workflow.
 - The optional `--build` gate adapter runs `dotnet build`. Enable it only in an environment
   where compiling the target repository is acceptable.
 
+## Require approval for firewall edits
+
+`secureflow guard-firewall --print-settings` prints a hook that asks a person before a firewall
+configuration is written, and denies direct changes to such files. See
+[docs/firewall.md](../../docs/firewall.md#require-a-person-the-claude-code-hook).
+
 ## Audit settings and record tool calls
 
 `secureflow audit-agent --path .` reviews the settings, MCP servers, hooks and instruction files of
@@ -22,7 +28,7 @@ redacted, hash-chained log. Merge it into `.claude/settings.json` by hand, and a
 `.secureflow-trace/` to `.gitignore`. The steps are in
 [docs/integrations.md](../../docs/integrations.md#claude-code).
 
-The hook was tested as a process with documented payloads, not in a live Claude Code session.
+The recorder hook was tested as a process with documented payloads, not in a live Claude Code session.
 
 The installer and file layout are tested. Live Claude Code discovery and prompt invocation were
 not automated in this release candidate.

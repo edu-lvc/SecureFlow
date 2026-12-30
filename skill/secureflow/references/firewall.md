@@ -18,7 +18,9 @@ never connects to a firewall.
 7. **Prefer `disable_rule` to `delete_rule`**, unless the user asks for deletion.
 8. If the answer is `unknown`, say so and say what it depends on. Do not present it as safe.
 9. Do not import the result into a device or claim that it was tested on one.
-10. The file contains secrets. Do not print it, copy it or send it anywhere.
+10. **Respect the approval hook.** If `guard-firewall` denies a call, do not look for another way. Show
+    the preview and ask the user to run the command.
+11. The file contains secrets. Do not print it, copy it or send it anywhere.
 
 ## Commands
 

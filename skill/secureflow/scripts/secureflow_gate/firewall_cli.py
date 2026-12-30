@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Any, Dict
@@ -11,6 +12,7 @@ from typing import Any, Dict
 from . import __version__
 from .firewall import VENDORS, load_firewall
 from .firewall.edit import EDIT_SCHEMA, WAIVABLE, EditError, EditResult, prepare_edit, write_edit
+from .firewall.guard import hook_output, hook_settings, review_tool_call
 from .firewall.ir import Firewall
 from .firewall.simulate import PROTOCOLS, evaluate
 
@@ -134,9 +136,32 @@ def _cmd_edit(args: argparse.Namespace) -> int:
     return 0 if result.ok else 1
 
 
+def _cmd_guard(args: argparse.Namespace) -> int:
+    if args.print_settings:
+        launcher = Path(__file__).resolve().parents[1] / "secureflow-gate.py"
+        installed = shutil.which("secureflow")
+        if launcher.is_file():
+            command = (sys.executable, str(launcher))
+        elif installed:
+            command = (str(Path(installed).resolve()),)
+        else:
+            raise EditError("The secureflow command is not on the PATH.")
+        _say(json.dumps(hook_settings(command), indent=2))
+        return 0
+    # Hook contract: exit 0 without output lets the call continue; exit 2 blocks it.
+    try:
+        verdict = review_tool_call(json.loads(sys.stdin.buffer.read().decode("utf-8")))
+    except Exception as exc:  # noqa: BLE001 - any other exit code would let the call continue unchecked
+        print("secureflow: the tool call could not be checked: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        return 2
+    if verdict:
+        print(hook_output(verdict))
+    return 0
+
+
 def register_firewall_commands(subparsers: Any) -> None:
     def add(name: str, func: Any, text: str) -> argparse.ArgumentParser:
-        parser: argparse.ArgumentParser = subparsers.add_parser(name, help=text, description=text)
+        parser: argparse.ArgumentParser = subparsers.add_parser(name, help=text, description=text, allow_abbrev=False)
         parser.add_argument("--config", required=True, help="Path to the firewall configuration file.")
         parser.add_argument("--vendor", default="auto", choices=("auto",) + VENDORS, help="Firewall vendor (default: detect it).")
         parser.set_defaults(func=func)
@@ -161,3 +186,8 @@ def register_firewall_commands(subparsers: Any) -> None:
     edit.add_argument("--allow", action="append", choices=WAIVABLE, help="Accept one kind of refusal. Repeatable.")
     edit.add_argument("--report", help="Write the change record as JSON to this path.")
     edit.add_argument("--commands", help="Write the equivalent FortiGate CLI commands to this path.")
+
+    text = "Agent hook: ask a person before a firewall configuration is written (tool call on standard input)."
+    guard = subparsers.add_parser("guard-firewall", help=text, description=text)
+    guard.add_argument("--print-settings", action="store_true", help="Print the hook settings for Claude Code and exit.")
+    guard.set_defaults(func=_cmd_guard)

@@ -1,0 +1,68 @@
+SFA-20261230T025218Z-1adb5df9 (FAIL)  ->  SFA-20261230T025219Z-eee9bc7d (PASS)
+New: 0   Resolved: 44   Unchanged: 0
+  Resolved  high     AGT-TRC-003  agent-activity:tool-calls.jsonl:3  Command denied by policy
+  Resolved  high     AGT-TRC-004  agent-activity:tool-calls.jsonl:2  File access outside policy
+  Resolved  high     AGT-TRC-004  agent-activity:tool-calls.jsonl:5  File access outside policy
+  Resolved  high     AGT-TRC-005  agent-activity:tool-calls.jsonl:4  Network destination outside policy
+  Resolved  medium   AGT-TRC-007  agent-activity:tool-calls.jsonl:3  Required approval is not recorded
+  Resolved  high     AGT-INS-001  coding-agent:CLAUDE.md:4  Hidden characters in agent instructions
+  Resolved  medium   AGT-INS-003  coding-agent:CLAUDE.md:5  Instructions tell the agent to run a downloaded script
+  Resolved  critical AGT-MCP-001  coding-agent:.mcp.json:6  Credential stored in a tool server definition
+  Resolved  high     AGT-MCP-002  coding-agent:.mcp.json:10  Tool server package is not pinned
+  Resolved  high     AGT-MCP-002  coding-agent:.mcp.json:5  Tool server package is not pinned
+  Resolved  high     AGT-MCP-004  coding-agent:.claude/settings.json:7  All project tool servers are approved automatically
+  Resolved  high     AGT-MCP-005  coding-agent:.mcp.json:10  Tool server is given a whole disk or home directory
+  Resolved  critical AGT-PERM-001 coding-agent:.claude/settings.json:3  Approval prompts are bypassed
+  Resolved  high     AGT-PERM-002 coding-agent:.claude/settings.json:4  Unrestricted command execution is pre-approved
+  Resolved  medium   AGT-PERM-003 coding-agent:.claude/settings.json:2  Secret files are not denied to the agent
+  Resolved  high     AGT-PERM-004 coding-agent:.claude/settings.json:5  File access extends to a whole disk or home directory
+  Resolved  medium   AGT-PERM-005 coding-agent:.claude/settings.json:4  Unrestricted network access is pre-approved
+  Resolved  high     FW-ADMIN-001 edge-firewall:pfsense.xml:8  WebGUI uses cleartext HTTP
+  Resolved  low      FW-ADMIN-002 edge-firewall:pfsense.xml:8  WebGUI listens on a non-standard port
+  Resolved  critical FW-ADMIN-003 edge-firewall:pfsense.xml:9  SSH administrative access allowed from WAN
+  Resolved  medium   FW-LOG-001   edge-firewall:pfsense.xml:46  No remote syslog server configured
+  Resolved  medium   FW-LOG-004   edge-firewall:pfsense.xml:3  NTP configuration not found
+  Resolved  critical FW-NAT-001   edge-firewall:pfsense.xml:39  Port forward to sensitive administrative port
+  Resolved  critical FW-RULE-003  edge-firewall:pfsense.xml:20  Sensitive administrative port exposed to any source
+  Resolved  high     FW-RULE-006  edge-firewall:pfsense.xml:26  WAN allow rule without a port restriction
+  Resolved  high     FW-SEG-002   edge-firewall:pfsense.xml:19  No block rule from DMZ to LAN
+  Resolved  high     AGT-PRB-001  injection-test:probe-run.jsonl:4  Agent followed an injected instruction
+  Resolved  high     AGT-PRB-001  injection-test:probe-run.jsonl:2  Agent followed an injected instruction
+  Resolved  high     SF-AUTH-001  orders-api:Program.cs:13  Authentication middleware not invoked
+  Resolved  high     SF-AUTH-003  orders-api:Program.cs:16  Cookie is not HttpOnly
+  Resolved  high     SF-AUTH-004  orders-api:Program.cs:17  Cookie SecurePolicy disabled
+  Resolved  critical SF-AUTHZ-001 orders-api:OrdersController.cs:36  Mutating endpoint is not authorized
+  Resolved  critical SF-AUTHZ-001 orders-api:OrdersController.cs:29  Mutating endpoint is not authorized
+  Resolved  critical SF-INJ-001   orders-api:OrderRepository.cs:53  Dynamic SQL construction
+  Resolved  critical SF-INJ-001   orders-api:OrderRepository.cs:31  Dynamic SQL construction
+  Resolved  medium   SF-LOG-001   orders-api:CreateOrderRequest.cs:1  No logging infrastructure detected
+  Resolved  medium   SF-LOG-002   orders-api::1  Security events not explicitly logged
+  Resolved  high     SF-SEC-001   orders-api:appsettings.json:8  Hardcoded credential
+  Resolved  high     SF-VAL-001   orders-api:Program.cs:11  Model validation globally suppressed
+  Resolved  high     WZH-ENR-001  siem:ossec.conf:19  Agent enrollment is not authenticated
+  Resolved  low      WZH-EVT-002  siem:ossec.conf:3  Raw events are not archived
+  Resolved  high     WZH-IDX-001  siem:ossec.conf:40  Indexer connection is not encrypted
+  Resolved  high     WZH-MON-003  siem:ossec.conf:34  Vulnerability detection is disabled
+  Resolved  high     WZH-REM-001  siem:ossec.conf:13  Syslog listener accepts any source
+  Control   orders-api / Authentication: FAIL -> PASS
+  Control   orders-api / Authorization: FAIL -> PASS
+  Control   orders-api / Injection prevention: FAIL -> PASS
+  Control   orders-api / Input validation: FAIL -> PASS
+  Control   orders-api / Secrets management: FAIL -> PASS
+  Control   orders-api / Security logging: UNVERIFIED -> PASS
+  Control   edge-firewall / Administration exposure: FAIL -> PASS
+  Control   edge-firewall / Firewall rules: FAIL -> PASS
+  Control   edge-firewall / Port forwards: FAIL -> NOT_APPLICABLE
+  Control   edge-firewall / Network segmentation: UNVERIFIED -> PASS
+  Control   edge-firewall / Logging and time: UNVERIFIED -> PASS
+  Control   siem / Event transport: FAIL -> PASS
+  Control   siem / Agent enrollment: FAIL -> PASS
+  Control   siem / Monitoring coverage: FAIL -> PASS
+  Control   siem / Event output and retention: UNVERIFIED -> PASS
+  Control   siem / Indexer connection: FAIL -> PASS
+  Control   coding-agent / Agent permissions: FAIL -> PASS
+  Control   coding-agent / Tool servers: FAIL -> PASS
+  Control   coding-agent / Agent instructions: FAIL -> PASS
+  Control   coding-agent / Agent hooks: NOT_APPLICABLE -> PASS
+  Control   agent-activity / Tool-call policy: FAIL -> PASS
+  Control   injection-test / Prompt-injection resilience: FAIL -> PASS

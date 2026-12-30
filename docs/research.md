@@ -316,9 +316,9 @@ statuses and tests.
 
 ### NVIDIA SkillSpector and Snyk agent-scan
 
-These tools scan AI skills themselves for malicious or unsafe content. That is a different trust
-problem: protecting the agent from a hostile skill. SecureFlow protects the software produced by
-an agent and does not claim to vet third-party skills.
+These tools scan skills and tool servers for malicious or unsafe content. They go deeper into that
+problem than SecureFlow, which since 0.3 audits the configuration and instruction files of a
+project but does not start tool servers or judge third-party skills.
 
 ### Cursor's built-in security review
 
@@ -333,7 +333,31 @@ a replacement. It is a lifecycle skill plus a small, auditable gate that makes m
 visible and gives agents a concrete definition of done. Integration with these tools is a
 roadmap item, not a current claim.
 
-## 9. Design conclusions
+### Configuration auditors and compliance scanners
+
+Tools such as Lynis and OpenSCAP cover operating systems broadly. Several projects scan MCP server
+configuration. SecureFlow does not compete on coverage. It connects results of different domains
+in one record, and adds what a scan alone lacks: whether the result is still valid, what the
+agent did according to its log, and whether it obeyed injected text in a controlled run.
+
+## 9. Sources for infrastructure and agent checks
+
+Consulted on 2026-12-29.
+
+| Topic | Source | Used for |
+| --- | --- | --- |
+| Wazuh configuration | [ossec.conf reference 4.14](https://documentation.wazuh.com/4.14/user-manual/reference/ossec-conf/index.html) | Options and defaults |
+| Wazuh rules | [Rules syntax 4.14](https://documentation.wazuh.com/4.14/user-manual/ruleset/ruleset-xml-syntax/rules.html) | Ids, levels, field matching |
+| Claude Code | [Permissions](https://code.claude.com/docs/en/permissions), [settings](https://code.claude.com/docs/en/settings), [hooks](https://code.claude.com/docs/en/hooks), [MCP](https://code.claude.com/docs/en/mcp) | Rule precedence, hook input and exit codes |
+| pfSense | [Floating rules](https://docs.netgate.com/pfsense/en/latest/firewall/floating-rules.html), [aliases](https://docs.netgate.com/pfsense/en/latest/firewall/aliases-types.html), [filter.inc](https://github.com/pfsense/pfsense/blob/master/src/etc/inc/filter.inc) | Meaning of exported elements |
+| SARIF | [GitHub SARIF support](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning) | Required properties |
+| Agent risks | [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/) | `ASI` references |
+| Agent techniques | MITRE ATLAS, through [a secondary summary](https://www.speakeasy.com/blog/mitre-atlas-explained) | `AML` references |
+
+Not confirmed in the pages consulted: the `AML` identifiers against the ATLAS site itself, and the
+Wazuh default of `jsonout_output`.
+
+## 10. Design conclusions
 
 The research led to these choices:
 
@@ -354,7 +378,7 @@ The research led to these choices:
 7. **Honest compatibility.** Installation layout is tested; live agent invocation is not. The
    documentation says so.
 
-## 10. Open research questions
+## 11. Open research questions
 
 - How often does a static route-level authorization `PASS` hide an object-level authorization
   failure in real projects?

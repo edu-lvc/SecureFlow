@@ -1,42 +1,66 @@
-# SecureFlow architecture
+# Architecture
 
-## Design goals
+SecureFlow has two parts that work without each other: an agent skill that guides secure
+development, and a Python package that assesses targets and keeps evidence.
 
-1. **Prevent before verifying.** The skill must influence design and implementation, not only
-   inspect finished code.
-2. **Agent independence.** The core is an Agent Skill with portable frontmatter and plain file
-   access. Agent-specific features are optional adapters.
-3. **Evidence over claims.** The gate reads repository contents and records path, line, snippet
-   hash, rule, and control for every result.
-4. **Fail closed.** Missing, ambiguous, or unsupported evidence is `UNVERIFIED`, never `PASS`.
-5. **Reproducibility.** Rule evaluation is deterministic; output ordering is stable; reports are
-   integrity-bound.
-6. **Safety.** The default scan is static and never executes target code.
+## Principles
+
+1. **Evidence over claims.** Every result refers to a location in an input.
+2. **Fail closed.** Missing or ambiguous evidence is `UNVERIFIED`.
+3. **Read-only by default.** Inputs are data. Nothing is executed or contacted.
+4. **Reproducible.** The same inputs and version give the same result hash.
+5. **Agent independent.** The skill uses portable frontmatter only.
+
+The reasons for the main choices are in [design decisions](decisions/README.md).
+
+## Overview
+
+```mermaid
+flowchart LR
+  subgraph Inputs
+    A[ASP.NET Core source]
+    F[pfSense export]
+    W[Wazuh ossec.conf]
+    G[Agent settings and instructions]
+    T[Tool-call log]
+    P[Probe run]
+  end
+  C[secureflow.json<br/>and policies] --> R
+  A & F & W & G & T & P --> R[Runner<br/>one auditor per target]
+  R --> REC[Assessment record]
+  REC --> L[(Hash-chained ledger)]
+  L --> V[Verify]
+  L --> D[Compare]
+  L --> E[Exports: HTML, Markdown,<br/>SARIF, JSON, Wazuh]
+  L --> UI[Local console]
+```
+
+## Assessment flow
+
+```mermaid
+sequenceDiagram
+  participant U as User or CI
+  participant R as Runner
+  participant A as Auditor
+  participant S as Store
+  U->>R: assess
+  loop each target
+    R->>R: hash inputs
+    R->>A: evaluate
+    A-->>R: controls, checks, findings
+    Note over R: unusable input gives UNVERIFIED,<br/>the other targets continue
+  end
+  R->>R: apply accepted risks, aggregate, set expiry
+  R->>S: save record, append ledger entry (locked)
+  S-->>U: status and exit code
+  U->>S: verify later
+  S->>S: check chain and record, re-hash inputs, check age
+  S-->>U: TRUSTED, STALE, EXPIRED or TAMPERED
+```
 
 ## Components
 
-```text
-┌─────────────────────────────────────────────────────────────────────┐
-│ SecureFlow Skill                                                    │
-│ SKILL.md → workflow → references/assets → agent behavior            │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │ produces code, claims, review evidence
-                               ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│ SecureFlow Gate                                                                 │
-│ scan_tree → regex rules + C# analyzers → policy → claims → report               │
-│ firewall audit/plan/apply → backup + re-audit                                   │
-│ detection engineering → MITRE mapping → Sigma rules → coverage ledger           │
-└──────────────────────────────┬──────────────────────────────────────────────────┘
-                               │ JSON + Markdown + Sigma rules + IR templates
-                               ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│ Consumers                                                                       │
-│ agent summary · CI gate · human review · report verification · SIEM stubs       │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-### 1. SecureFlow Skill
+### Agent skill
 
 - `skill/secureflow/SKILL.md` is the portable entry point. It contains the six phases, core
   rules, status semantics, gate commands, claims rules, and progressive-disclosure map.
@@ -48,14 +72,21 @@
 The skill works without the gate. When the gate is available, the skill requires its evidence
 for the supported profile.
 
-### 2. SecureFlow Gate
+### Python package
 
-The gate is a standard-library Python package under
-`skill/secureflow/scripts/secureflow_gate/`.
+A standard-library package under `skill/secureflow/scripts/secureflow_gate/`.
 
 | Module | Responsibility |
 | --- | --- |
-| `cli.py` | Argument parsing, commands, exit codes, summaries. |
+| `cli.py` | Application, firewall and detection commands. |
+| `platform_cli.py` | Workspace, evidence and agent commands. |
+| `assessment/` | Workspace configuration, runner, ledger, comparison and exports. |
+| `agents/` | Agent configuration audit, tool-call log and injection probes. |
+| `wazuh/` | `ossec.conf` audit, event export and rules. |
+| `outcome.py`, `catalog.py` | Shared result builder and check definitions. |
+| `web/` | Local console: loopback server, API and static files. |
+| `locking.py` | Lock for writers of the ledger and logs. |
+| `demo.py`, `data/demo/` | Synthetic demo. |
 | `engine.py` | Orchestration: scan, rules, analyzers, policy, claims, build adapter, report, detections. |
 | `scanner.py` | Safe deterministic file inventory with exclusions and hashes. |
 | `rules.py` | Rule-pack loading, validation, profiles, explain output, MITRE/telemetry metadata. |
@@ -78,7 +109,9 @@ The launcher `scripts/secureflow-gate.py` adds its own directory to `sys.path`, 
 from a copied skill without installation. The package is also installable through
 `pyproject.toml`.
 
-## Scan flow
+## Application scan flow
+
+The `application` target and the `scan` command share this engine.
 
 ```text
 validate root and profile
@@ -236,7 +269,7 @@ To add a language:
 
 To add a firewall vendor:
 
-1. Implement a parser for the vendor's configuration export under `firewall/parsers/`.
+1. Implement a parser for the vendor's configuration export in `firewall/`.
 2. Implement analyzer functions that return `ControlOutcome` using the same status model.
 3. Register the vendor in `cli.py` and add tests with secure and vulnerable fixtures.
 4. Do not claim support for a vendor until the parser and analyzer are tested against real

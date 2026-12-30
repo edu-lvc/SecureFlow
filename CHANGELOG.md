@@ -4,6 +4,46 @@ All notable changes to SecureFlow are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic
 versioning.
 
+## [0.3.0] - Unreleased
+
+SecureFlow becomes an assessment platform. Existing commands and report formats keep working.
+
+### Added
+
+- Workspaces (`init`, `assess`) for application, pfSense, Wazuh and AI agent targets.
+- Evidence ledger with `history`, `verify` and `compare`, and optional HMAC signatures.
+- Exports to HTML, Markdown, SARIF, JSON and Wazuh events; `wazuh-rules`.
+- `assess --fail-on new` to block only regressions.
+- `audit-agent`: approvals, permissions, MCP servers, hooks and instruction files.
+- `record-trace` and `audit-trace`: redacted, hash-chained tool-call log and policy evaluation.
+- `init-probes` and `audit-probes`: controlled prompt-injection tests.
+- `audit-wazuh` for Wazuh 4.x `ossec.conf`.
+- `serve`: local web console. `demo`: synthetic walk-through. `checks`: check catalog.
+- `secureflow` command. `secureflow-gate` remains.
+- Firewall rules FW-ADMIN-004, FW-RULE-005, FW-RULE-006 and FW-NAT-003.
+
+### Fixed
+
+- **False passes in the firewall audit.** Port ranges, port aliases, floating rules, negated sources
+  and rules without a port are now evaluated. Results of 0.2.1 for such rules are not reliable.
+- Disabled port forwards are no longer reported.
+- Remediation plans change exactly the reported rule. Before, some changes were skipped or removed
+  only the description. Placeholder values are never written.
+- `verify-report` works for firewall reports, and their hash no longer depends on the time.
+- The Sigma adapter wrote rule ids that Wazuh does not accept, and truncated sub-technique ids.
+
+### Security
+
+- Excerpts could contain a pre-shared key that was cut by the length limit, and OpenVPN keys. Delete
+  or restrict firewall reports created with earlier versions.
+- More credential formats are recognized.
+- DOCTYPE and entity declarations are rejected in firewall files and plans.
+- A plan is bound to the hash of the configuration it was made for.
+
+### Changed
+
+- Plans disable exposed rules instead of removing them.
+
 ## [0.2.1] - 2026-11-22
 
 Accuracy release for the Firewall Security module: fixes false positives and unsound heuristics

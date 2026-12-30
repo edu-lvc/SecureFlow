@@ -1,0 +1,34 @@
+name: Wrong result
+description: A finding that is not a problem, or a missing finding
+labels: [accuracy]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If SecureFlow reported PASS for something insecure, report it privately. See SECURITY.md.
+        Never attach a real configuration. Rebuild the case with invented names and addresses.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `secureflow version`
+    validations:
+      required: true
+  - type: input
+    id: check
+    attributes:
+      label: Check
+      placeholder: FW-RULE-003
+  - type: textarea
+    id: input
+    attributes:
+      label: Smallest synthetic input that shows the problem
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true

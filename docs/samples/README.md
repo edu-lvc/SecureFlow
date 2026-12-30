@@ -1,6 +1,6 @@
 # Sample results
 
-These files come from a real run of `secureflow demo` (version 0.3.0). The **tool output is
+These files come from a real run of `secureflow demo` (version 1.0.0). The **tool output is
 real; the assessed systems are synthetic**. The company, hosts, credentials and agent activity
 are invented, and the "agent" in the injection test is a script, not a language model.
 

@@ -1,0 +1,38 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "5c294693f95271eafc30dbbbe520fa4cbc6f600c7cd5a19693c3ca89395d6864",
+  "reason": "Publish an API on port 9443 to one partner network.",
+  "operations": [
+    {
+      "op": "add_forward",
+      "forward": {
+        "interface": "wan1",
+        "to_interface": "dmz",
+        "protocol": "tcp",
+        "source": "198.51.100.0/24",
+        "external_port": 9443,
+        "target": "10.60.10.20",
+        "local_port": 8443,
+        "description": "Partner API"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "from": "198.51.100.9",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 9443,
+      "interface": "wan1",
+      "expect": "pass"
+    },
+    {
+      "from": "internet",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 9443,
+      "interface": "wan1",
+      "expect": "block"
+    }
+  ]
+}

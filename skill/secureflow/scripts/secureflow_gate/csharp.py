@@ -515,9 +515,9 @@ def detect_fallback(files: Sequence[ScanFile]) -> Tuple[Optional[Evidence], str]
             prefix = masked[max(0, match.start() - 160) : match.start()]
             if re.search(r"Filters\s*\.\s*Add\s*\(\s*$", prefix):
                 return evidence_at(file, match.start()), "global AuthorizeFilter is registered"
-        match = re.search(r"MapControllers\s*\(\s*\)\s*\.\s*RequireAuthorization", masked)
-        if match:
-            return evidence_at(file, match.start()), "controllers are globally authorized"
+        mapped = re.search(r"MapControllers\s*\(\s*\)\s*\.\s*RequireAuthorization", masked)
+        if mapped:
+            return evidence_at(file, mapped.start()), "controllers are globally authorized"
     return None, ""
 
 

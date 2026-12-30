@@ -12,11 +12,15 @@ from .ir import Firewall
 _NTP_SERVERS = ["0.pool.ntp.org", "1.pool.ntp.org"]
 _DISABLE = ("FW-ADMIN-003", "FW-ADMIN-004", "FW-RULE-001", "FW-RULE-002", "FW-RULE-003", "FW-RULE-006", "FW-NAT-001")
 _MANUAL = {
+    "FW-ADMIN-006": "Enable a second factor or trusted hosts for the administrator on the unit.",
+    "FW-ADMIN-007": "Enable strong-crypto and TLS 1.2 or later on the unit after checking old clients.",
+    "FW-RULE-008": "Choose an intrusion prevention sensor and set it with update_rule (field ips_sensor).",
     "FW-LOG-001": "Set the address of your log collector (setting syslog.servers).",
     "FW-LOG-002": "Set the address of your log collector (setting syslog.servers).",
     "FW-RULE-007": "Decide whether the hidden rule should win, then move it with move_rule or delete it.",
     "FW-SEG-002": "Add a block rule from the DMZ to the internal network before the broad allow rule.",
     "FW-SEG-003": "Add a block rule from the guest network to the internal network before the broad allow rule.",
+    "FW-SEG-004": "Decide whether the segment needs the LAN. If not, add a block rule before the broad allow rule.",
     "FW-VPN-001": "Change the IPsec phase 1 mode together with the remote peer.",
 }
 
@@ -63,6 +67,7 @@ def build_edit_request(model: Firewall) -> Tuple[Dict[str, Any], List[str]]:
     request = {
         "schema_version": EDIT_SCHEMA,
         "config_sha256": model.config.sha256,
+        **({"vdom": model.config.vdom} if getattr(model.config, "vdom", "") else {}),
         "reason": "Remediation of SecureFlow audit findings",
         "operations": operations,
     }

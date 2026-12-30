@@ -1,0 +1,13 @@
+{
+  "name": "secureflow",
+  "description": "SecureFlow security skill",
+  "owner": {"name": "SecureFlow contributors"},
+  "plugins": [
+    {
+      "name": "secureflow",
+      "source": "./skill",
+      "description": "Security workflow with verifiable evidence for code, firewall configurations, Wazuh and AI agents",
+      "category": "security"
+    }
+  ]
+}

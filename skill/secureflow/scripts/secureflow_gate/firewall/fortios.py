@@ -156,12 +156,23 @@ class FortiConfig:
 
     vendor = "fortigate"
 
-    def __init__(self, path: str, text: str, data: Optional[bytes] = None) -> None:
+    def __init__(self, path: str, text: str, data: Optional[bytes] = None, vdom: str = "") -> None:
         self.path, self.text = path, text
         self._data = data
         self.root = parse_blocks(text)
         header = re.match(r"#config-version=\w+?-(\d+\.\d+(?:\.\d+)?)", text)
         self.version: Optional[str] = header.group(1) if header else None
+        self.vdoms = list(dict.fromkeys(entry.name for child in self.root.children if child.name == "vdom" for entry in child.children))
+        if vdom and not self.vdoms:
+            raise FirewallError("This configuration has no VDOMs; leave the VDOM out.")
+        if vdom and vdom not in self.vdoms:
+            raise FirewallError('No VDOM "%s" in this configuration. Available: %s.' % (vdom, ", ".join(self.vdoms)))
+        if not vdom and len(self.vdoms) > 1:
+            raise FirewallError(
+                "This configuration has several VDOMs (%s). Each one is a separate firewall: choose one with --vdom."
+                % ", ".join(self.vdoms)
+            )
+        self.vdom = vdom or next(iter(self.vdoms), "")
 
     @property
     def _raw(self) -> bytes:
@@ -194,7 +205,8 @@ class FortiConfig:
                 yield child
             elif child.name == "vdom":
                 for entry in child.children:
-                    yield entry
+                    if entry.name == self.vdom:
+                        yield entry
 
     def sections(self, name: str) -> List[Block]:
         return [child for scope in self.scopes() for child in scope.children if child.kind == "config" and child.name == name]
@@ -227,16 +239,22 @@ class FortiConfig:
         )
 
 
-def parse_fortios(path: str) -> FortiConfig:
+def parse_fortios(path: str, vdom: str = "") -> FortiConfig:
     config_path = Path(path)
     if not config_path.is_file():
         raise FirewallError("Configuration file not found: %s" % path)
-    return fortios_config(path, config_path.read_bytes())
+    return fortios_config(path, config_path.read_bytes(), vdom)
 
 
-def fortios_config(path: str, data: bytes) -> FortiConfig:
+def fortios_config(path: str, data: bytes, vdom: str = "") -> FortiConfig:
     text = data.decode("utf-8-sig", errors="replace")
-    config = FortiConfig(path, text, data)
+    config = FortiConfig(path, text, data, vdom)
     if not config.root.children:
         raise ConfigParseError("%s contains no FortiOS configuration sections." % path)
     return config
+
+
+def list_vdoms(data: bytes) -> List[str]:
+    """Names of the VDOMs in a backup, in file order."""
+    root = parse_blocks(data.decode("utf-8-sig", errors="replace"))
+    return list(dict.fromkeys(entry.name for child in root.children if child.name == "vdom" for entry in child.children))

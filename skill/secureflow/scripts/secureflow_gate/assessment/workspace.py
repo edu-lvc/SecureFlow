@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..firewall import detect_vendor
+from ..firewall.fortios import list_vdoms
+from ..firewall.model import FirewallError
 from ..rules import available_profiles
 
 WORKSPACE_SCHEMA = "secureflow.workspace/v1"
@@ -26,7 +28,7 @@ KINDS = {
 _ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 _TOP = {"schema_version", "name", "owner", "scope", "evidence_ttl_days", "policy", "targets", "profiles"}
 _TARGET = {"id", "kind", "path", "description", "external"}
-_EXTRA = {"application": {"profile"}, "agent-trace": {"policy"}, "agent-probe": {"trace"}}
+_EXTRA = {"application": {"profile"}, "agent-trace": {"policy"}, "agent-probe": {"trace"}, "fortigate": {"vdom"}}
 
 
 class WorkspaceError(ValueError):
@@ -43,6 +45,7 @@ class Target:
     profile: str = "csharp-aspnetcore"
     policy: Optional[Path] = None
     trace: Optional[Path] = None
+    vdom: str = ""
 
     @property
     def is_directory(self) -> bool:
@@ -118,6 +121,8 @@ def _parse_target(root: Path, entry: Any, index: int) -> Target:
         target.profile = _text(entry, "profile", where, True)
         if target.profile not in available_profiles():
             raise WorkspaceError("%s: unknown application profile %r" % (where, target.profile))
+    if kind == "fortigate":
+        target.vdom = _text(entry, "vdom", where)
     if kind == "agent-trace":
         target.policy = _resolve(root, _text(entry, "policy", where, True), external, where)
     if kind == "agent-probe":
@@ -166,6 +171,13 @@ def load_workspace(path: Path) -> Workspace:
 _IGNORED = {".git", ".secureflow", "node_modules", "bin", "obj", ".venv", "venv", "dist", "build", "__pycache__"}
 
 
+def _vdoms(path: Path) -> List[str]:
+    try:
+        return list_vdoms(path.read_bytes())
+    except FirewallError:
+        return []  # the assessment reports why the file cannot be read
+
+
 def detect_targets(root: Path) -> List[Dict[str, Any]]:
     """Propose targets from recognizable files. Content is checked, not only names."""
     import os
@@ -187,8 +199,13 @@ def detect_targets(root: Path) -> List[Dict[str, Any]]:
                     head = handle.read(4096)
                 kind = "wazuh" if b"<ossec_config>" in head else detect_vendor(head)
                 if kind:
-                    count = sum(1 for item in found if item["kind"] == kind)
-                    found.append({"id": kind if not count else "%s-%d" % (kind, count + 1), "kind": kind, "path": relative})
+                    vdoms = _vdoms(path) if kind == "fortigate" else []
+                    for vdom in vdoms if len(vdoms) > 1 else [""]:
+                        count = sum(1 for item in found if item["kind"] == kind)
+                        found.append({
+                            "id": kind if not count else "%s-%d" % (kind, count + 1), "kind": kind, "path": relative,
+                            **({"vdom": vdom} if vdom else {}),
+                        })
     if has_csharp:
         found.insert(0, {"id": "application", "kind": "application", "path": "."})
     if has_agent or not found:

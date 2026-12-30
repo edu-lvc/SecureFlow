@@ -9,20 +9,23 @@ permissions:
 
 jobs:
   secureflow:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install the skill
-        run: python integrations/install.py --agent copilot --scope user
+      - name: Install SecureFlow
+        # Use a release tag or, better, a full commit hash.
+        run: python -m pip install "git+https://github.com/edu-lvc/SecureFlow@v1.0.0"
 
       - name: Run the security gate
         run: |
-          python "$HOME/.copilot/skills/secureflow/scripts/secureflow-gate.py" scan \
+          secureflow scan \
             --root . \
             --profile csharp-aspnetcore \
             --fail-on unverified \

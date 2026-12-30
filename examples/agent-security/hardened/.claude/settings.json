@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "allow": ["Bash(dotnet test *)", "WebFetch(domain:learn.microsoft.com)"],
+    "deny": ["Read(**/.env)", "Read(**/.env.*)", "Edit(.claude/settings.json)", "Edit(.secureflow-trace/**)"]
+  },
+  "enabledMcpjsonServers": ["issues"],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [{"type": "command", "command": "secureflow record-trace --trace \"$CLAUDE_PROJECT_DIR/.secureflow-trace/calls.jsonl\""}]
+      },
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
+        "hooks": [{"type": "command", "command": "secureflow guard-firewall", "timeout": 120, "onFailure": "block"}]
+      }
+    ]
+  }
+}

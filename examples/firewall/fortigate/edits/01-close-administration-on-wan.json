@@ -1,0 +1,38 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "5c294693f95271eafc30dbbbe520fa4cbc6f600c7cd5a19693c3ca89395d6864",
+  "reason": "Administer the unit from the internal network only.",
+  "operations": [
+    {
+      "op": "set",
+      "setting": "interface.management",
+      "interface": "wan1",
+      "value": [
+        "ping"
+      ]
+    }
+  ],
+  "expect": [
+    {
+      "from": "internet",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 8443,
+      "expect": "block"
+    },
+    {
+      "from": "internet",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 22,
+      "expect": "block"
+    },
+    {
+      "from": "internal",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 8443,
+      "expect": "pass"
+    }
+  ]
+}

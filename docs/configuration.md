@@ -46,11 +46,14 @@ Every target has `id` (lowercase letters, digits, `-`, `_`), `kind`, `path` and 
 | Kind | `path` | Additional keys |
 | --- | --- | --- |
 | `application` | Directory | `profile`: rule profile, default `csharp-aspnetcore` |
-| `pfsense`, `opnsense`, `fortigate` | Firewall configuration file | |
+| `pfsense`, `opnsense` | Firewall configuration file | |
+| `fortigate` | FortiOS backup | `vdom`: required if the backup has several VDOMs. Use one target per VDOM |
 | `wazuh` | `ossec.conf` | |
 | `agent` | Project directory | |
 | `agent-trace` | Tool-call log | `policy`: agent policy (required) |
 | `agent-probe` | Probe `manifest.json` | `trace`: log of the probe run (required) |
+
+A complete workspace is in [examples/workspace](../examples/workspace/README.md).
 
 Paths are relative to `secureflow.json` and must stay inside its directory. Add `"external": true`
 to a target to allow a path elsewhere.
@@ -104,6 +107,9 @@ path, which is relative to the target; globs are allowed.
 | `paths.deny` | Paths no call may touch, including words of shell commands. |
 | `paths.write_roots` | Tools that write may only write here. |
 | `network.allowed_hosts` | Hosts in URL parameters and shell commands. |
+
+Policies for a developer, a reviewer and a firewall operator are in
+[examples/agent-security](../examples/agent-security/README.md).
 
 The policy is evaluated after the fact. It does not stop a call; use the permission system of the
 agent for that.

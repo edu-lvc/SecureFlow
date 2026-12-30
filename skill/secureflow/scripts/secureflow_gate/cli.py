@@ -7,7 +7,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence
+from typing import Any, Dict, NoReturn, Optional, Sequence
 
 from . import POLICY_SCHEMA, __version__
 from .claims import ClaimsError
@@ -244,7 +244,7 @@ def _print_firewall_summary(report: Dict[str, Any]) -> None:
 
 
 def _cmd_audit_firewall(args: argparse.Namespace) -> int:
-    model = load_firewall(args.config, args.vendor)
+    model = load_firewall(args.config, args.vendor, args.vdom)
     report = build_firewall_report(model.config, analyze_firewall(model), operation="audit")
     if args.report:
         write_firewall_json(report, args.report)
@@ -255,7 +255,7 @@ def _cmd_audit_firewall(args: argparse.Namespace) -> int:
 
 
 def _cmd_plan_firewall(args: argparse.Namespace) -> int:
-    model = load_firewall(args.config, args.vendor)
+    model = load_firewall(args.config, args.vendor, args.vdom)
     if args.changes and model.vendor != "pfsense":
         raise GateError("--changes only exists for pfSense. Use --edits, which works for every vendor.")
     request, manual = build_edit_request(model)
@@ -357,7 +357,7 @@ def _program_name() -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     class _Parser(argparse.ArgumentParser):
-        def error(self, message: str) -> None:
+        def error(self, message: str) -> NoReturn:
             self.print_usage(sys.stderr)
             self.exit(3, "%s: error: %s\n" % (self.prog, message))
 
@@ -438,6 +438,7 @@ def build_parser() -> argparse.ArgumentParser:
     audit_fw = subparsers.add_parser("audit-firewall", help="Audit a firewall configuration export (read-only).")
     audit_fw.add_argument("--config", required=True, help="Path to the firewall configuration file.")
     audit_fw.add_argument("--vendor", default="auto", choices=("auto",) + VENDORS, help="Firewall vendor (default: detect it).")
+    audit_fw.add_argument("--vdom", default="", help="FortiGate virtual domain, when the backup has several.")
     audit_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
     audit_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")
     audit_fw.add_argument(
@@ -451,6 +452,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan_fw = subparsers.add_parser("plan-firewall", help="Audit and generate a remediation plan (read-only).")
     plan_fw.add_argument("--config", required=True, help="Path to the firewall configuration file.")
     plan_fw.add_argument("--vendor", default="auto", choices=("auto",) + VENDORS, help="Firewall vendor (default: detect it).")
+    plan_fw.add_argument("--vdom", default="", help="FortiGate virtual domain, when the backup has several.")
     plan_fw.add_argument("--edits", help="Write an edit request for edit-firewall to this path (every vendor).")
     plan_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
     plan_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")

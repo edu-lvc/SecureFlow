@@ -1,5 +1,5 @@
 ---
-description: Apply the SecureFlow security workflow when changing input handling, identity, permissions, secrets, database queries, or OS commands.
+description: Apply the SecureFlow security workflow when changing input handling, identity, permissions, secrets, database queries, or OS commands, and before reading or changing a pfSense, OPNsense or FortiGate configuration.
 globs: ["**/*"]
 alwaysApply: false
 ---
@@ -14,5 +14,8 @@ the installed skill when the project uses the supported C#/ASP.NET Core profile:
 ```bash
 python .cursor/skills/secureflow/scripts/secureflow-gate.py scan --root . --report secureflow-report.json
 ```
+
+For a firewall configuration, never edit the file. Write an edit request, run `edit-firewall`
+without `--confirm`, show the preview and wait for the user.
 
 Treat `UNVERIFIED` as unresolved work, not as success.

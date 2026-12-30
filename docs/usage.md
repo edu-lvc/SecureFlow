@@ -265,7 +265,7 @@ Always report:
 
 ## CI example
 
-`integrations/github-actions/secureflow.yml` installs the skill into the user scope and runs the
+`integrations/github-actions/secureflow.yml` installs SecureFlow from its repository and runs the
 gate with `--fail-on unverified`. It uploads the JSON and Markdown reports even when the gate
 fails.
 
@@ -286,6 +286,8 @@ secureflow plan-firewall --config config.xml --edits edit.json
 secureflow edit-firewall --config config.xml --edits edit.json
 secureflow edit-firewall --config config.xml --edits edit.json --output config-new.xml --confirm <hash>
 ```
+
+For a FortiGate backup with several VDOMs, add `--vdom <name>`; in an edit request, use the field `vdom`.
 
 Only `edit-firewall` with `--confirm` writes a configuration, always to a new file.
 

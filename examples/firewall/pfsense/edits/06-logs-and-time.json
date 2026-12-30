@@ -1,0 +1,23 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "fbcf06e7646aa1ccb03dd714d3a88d65091276761b98c4e3d47662a0dcab7195",
+  "reason": "Send logs to the collector and set the time source.",
+  "operations": [
+    {
+      "op": "set",
+      "setting": "syslog.servers",
+      "value": [
+        "10.10.0.50"
+      ]
+    },
+    {
+      "op": "set",
+      "setting": "ntp.servers",
+      "value": [
+        "0.pool.ntp.org",
+        "1.pool.ntp.org"
+      ]
+    }
+  ],
+  "expect": []
+}

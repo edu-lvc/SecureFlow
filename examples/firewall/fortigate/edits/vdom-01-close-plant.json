@@ -1,0 +1,54 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "628eb9b75fca1ee1737d86e4a859f502bede131ccd7b72e67fd8f068a5ff8fa0",
+  "reason": "The policy of the VDOM plant accepts everything from the Internet.",
+  "vdom": "plant",
+  "operations": [
+    {
+      "op": "disable_rule",
+      "id": "1"
+    },
+    {
+      "op": "set",
+      "setting": "interface.management",
+      "interface": "port4",
+      "value": [
+        "ping"
+      ]
+    },
+    {
+      "op": "set",
+      "setting": "interface.management",
+      "interface": "port5",
+      "value": [
+        "ping",
+        "https",
+        "ssh"
+      ]
+    }
+  ],
+  "expect": [
+    {
+      "from": "internet",
+      "to": "10.30.0.10",
+      "protocol": "tcp",
+      "port": 3389,
+      "interface": "port4",
+      "expect": "block"
+    },
+    {
+      "from": "internet",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 22,
+      "expect": "block"
+    },
+    {
+      "from": "port5",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 443,
+      "expect": "pass"
+    }
+  ]
+}

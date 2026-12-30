@@ -12,6 +12,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -20,7 +21,7 @@ from typing import List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SOURCE = REPO_ROOT / "skill" / "secureflow"
 MARKER = ".secureflow-install.json"
-VERSION = "0.1.0"
+_VERSION_FILE = SOURCE / "scripts" / "secureflow_gate" / "__init__.py"
 
 AGENTS = ("opencode", "claude-code", "codex", "cursor", "copilot")
 
@@ -46,6 +47,13 @@ EXCLUDED_SUFFIXES = (".pyc", ".pyo", ".egg-info")
 
 class InstallError(RuntimeError):
     pass
+
+
+def package_version() -> str:
+    match = re.search(r'^__version__ = "([^"]+)"', _VERSION_FILE.read_text(encoding="utf-8"), re.M)
+    if match is None:
+        raise InstallError("No version in %s" % _VERSION_FILE)
+    return match.group(1)
 
 
 def validate_source() -> None:
@@ -133,7 +141,7 @@ def install_one(
         marker = {
             "schema_version": "secureflow.install/v1",
             "tool": "secureflow",
-            "version": VERSION,
+            "version": package_version(),
             "agent": agent,
             "scope": scope,
             "mode": mode,

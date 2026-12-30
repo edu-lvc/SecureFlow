@@ -1,4 +1,4 @@
-"""FortiGate adapter: FortiOS configuration backups (``.conf``) of a single VDOM."""
+"""FortiGate adapter: FortiOS configuration backups (``.conf``), one VDOM at a time."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from .ir import (
     ANY,
     BLOCK,
     PASS,
+    Administrator,
     AdminService,
     Alias,
     AliasResolver,
@@ -21,7 +22,6 @@ from .ir import (
     Service,
     Tunnel,
 )
-from .model import FirewallError
 from .sets import ALL_ADDRESSES, ALL_PORTS, DYNAMIC, FuzzySet, Interval, parse_address, parse_ports, union_of
 
 _IP_PROTOCOLS = {"1": "icmp", "6": "tcp", "17": "udp", "47": "gre", "50": "esp", "58": "icmp", "132": "sctp"}
@@ -62,14 +62,6 @@ class FortigateAdapter:
         self.model = Firewall(config, interface_management=True)
 
     def build(self) -> Firewall:
-        with_policies = [scope for scope in self.config.scopes() if any(
-            child.name in ("firewall policy", "firewall policy6") and child.entries for child in scope.children
-        )]
-        if len(with_policies) > 1:
-            raise FirewallError(
-                "This backup has policies in %d VDOMs (%s). Export and audit one VDOM at a time."
-                % (len(with_policies), ", ".join(scope.name or "global" for scope in with_policies))
-            )
         self.zones: Dict[str, Tuple[str, ...]] = {
             zone.name: tuple(zone.values("interface")) for zone in self.config.entries("system zone")
         }
@@ -80,6 +72,8 @@ class FortigateAdapter:
         self._objects()
         self.model.forwards = self._forwards()
         self.model.rules = [self._policy(node) for node in self.config.entries("firewall policy")]
+        # Before FortiOS 6.4, IPv6 policies had their own list.
+        self.model.rules += [self._policy(node, old_ipv6=True) for node in self.config.entries("firewall policy6")]
         self.model.local_rules = [self._policy(node, local=True) for node in self.config.entries("firewall local-in-policy")]
         for rule in self.model.rules:
             if rule.enabled and rule.action == PASS:
@@ -103,16 +97,27 @@ class FortigateAdapter:
 
     # --- settings and interfaces -------------------------------------------------------
 
+    def _own_interfaces(self) -> List[Block]:
+        """Interfaces are listed globally; each belongs to one VDOM."""
+        entries = self.config.entries("system interface")
+        return [node for node in entries if not self.config.vdoms or node.get("vdom", "root") == self.config.vdom]
+
     def _settings(self) -> None:
         model, config = self.model, self.config
         settings = config.sections("system settings")
-        self.central_nat = any(block.get("central-nat") == "enable" for block in settings)
+        self.central_nat = model.central_nat = any(block.get("central-nat") == "enable" for block in settings)
+        self.policy_based = any(block.get("ngfw-mode") == "policy-based" for block in settings)
         node = next(iter(config.sections("system global")), config.root)
-        access = [set(block.values("allowaccess")) for block in config.entries("system interface")]
+        access = [set(block.values("allowaccess")) for block in self._own_interfaces()]
         plain = any("http" in item for item in access) and node.get("admin-https-redirect") == "disable"
         port = node.get("admin-port", "80") if plain else node.get("admin-sport", "443")
         model.webgui = AdminService(any(item & {"http", "https"} for item in access), "http" if plain else "https", port, node)
         model.ssh = AdminService(any("ssh" in item for item in access), "ssh", node.get("admin-ssh-port", "22"), node)
+        if node.get("strong-crypto") == "disable":
+            model.weak_admin_crypto.append("strong-crypto is disabled")
+        old = [value for value in node.values("admin-https-ssl-versions") if value in ("tlsv1-0", "tlsv1-1")]
+        if old:
+            model.weak_admin_crypto.append("the WebGUI accepts " + ", ".join(old))
         hosts: List[FuzzySet] = []
         admins = config.entries("system admin")
         limited = bool(admins)
@@ -124,6 +129,10 @@ class FortigateAdapter:
             ]
             own = [item for item in own if not item.is_everything]
             limited = limited and bool(own)
+            model.administrators.append(Administrator(
+                admin.name, admin, bool(own), admin.get("two-factor", "disable") != "disable" or admin.get("peer-auth") == "enable",
+                admin.get("remote-auth") == "enable",
+            ))
             hosts += own
         model.trusted_hosts = union_of(hosts) if limited else None
         for name in ("syslogd", "syslogd2", "syslogd3", "syslogd4", "fortianalyzer", "fortianalyzer2", "fortianalyzer3"):
@@ -156,7 +165,7 @@ class FortigateAdapter:
             for route in self.config.entries("router static")
             if route.get("status") != "disable" and (_subnet(route.values("dst") or ["0.0.0.0/0"]) or FuzzySet()).is_everything
         }
-        for index, node in enumerate(self.config.entries("system interface")):
+        for index, node in enumerate(self._own_interfaces()):
             role, mode = node.get("role"), node.get("mode", "static")
             address = node.get("ip")
             ranges: List[Interval] = []
@@ -168,6 +177,7 @@ class FortigateAdapter:
             elif host is not None and host.certain[0][1]:
                 ranges, network = list(host.certain), parse_address("/".join(node.values("ip")[:2])) or host
             ipv6 = next((c.get("ip6-address") or c.get("ip6-mode") for c in node.children if c.name == "ipv6"), "")
+            own6 = parse_address(ipv6.split("/")[0]) if "/" in ipv6 and ipv6 != "::/0" else None
             wan = role == "wan" or node.name in self.sdwan or (
                 role in ("", "undefined") and (mode != "static" or node.name in default_routes or bool(re.match(r"wan\d*$", node.name)))
             )
@@ -180,6 +190,8 @@ class FortigateAdapter:
                     address=address,
                     ip_set=FuzzySet.of(ranges),
                     network=network,
+                    ip6_set=own6 or FuzzySet(),
+                    network6=(parse_address(ipv6) if own6 else None) or FuzzySet(),
                     ipv6="" if ipv6 in ("::/0", "static") else ipv6,
                     wan=wan,
                     enabled=node.get("status", "up") != "down",
@@ -193,23 +205,26 @@ class FortigateAdapter:
     def _objects(self) -> None:
         self.addresses: Dict[str, Alias] = {}
         literal: Dict[str, FuzzySet] = {ANY: FuzzySet.everything(), "all": FuzzySet.everything(), "none": FuzzySet()}
+        fixed = set(literal)
         for section in ("firewall address", "firewall address6"):
+            kind = "ipprefix" if section.endswith("6") else "ipmask"
             for node in self.config.entries(section):
                 parsed, values = self._address(node)
-                self.addresses.setdefault(
-                    node.name, Alias(node.name, node.get("type", "ipmask"), "address", values, node, node.get("comment"), section)
-                )
-                if node.name not in literal:
-                    literal[node.name] = parsed or FuzzySet.unresolved(node.name)
+                self._store(Alias(node.name, node.get("type", kind), "address", values, node, node.get("comment"), section))
+                if node.name not in fixed:
+                    # IPv4 and IPv6 objects may share a name. A packet has one version, so the union is exact.
+                    found = parsed or FuzzySet.unresolved(node.name)
+                    literal[node.name] = literal[node.name].union(found) if node.name in literal else found
+        groups: Dict[str, Alias] = {}
         for section in ("firewall addrgrp", "firewall addrgrp6"):
             for node in self.config.entries(section):
                 members = tuple(node.values("member"))
                 if node.get("exclude") == "enable":
                     members += tuple("!" + name for name in node.values("exclude-member"))
-                self.addresses.setdefault(node.name, Alias(node.name, "group", "address", members, node, node.get("comment"), section))
-        self._address_resolver = AliasResolver(
-            {name: item for name, item in self.addresses.items() if item.type == "group"}, literal.get, ALL_ADDRESSES
-        )
+                self._store(Alias(node.name, "group", "address", members, node, node.get("comment"), section))
+                known = groups[node.name].values if node.name in groups else ()
+                groups[node.name] = Alias(node.name, "group", "address", known + members, node)
+        self._address_resolver = AliasResolver(groups, literal.get, ALL_ADDRESSES)
         self.services: Dict[str, Alias] = {}
         self._service_nodes: Dict[str, Block] = {}
         for node in self.config.entries("firewall service custom"):
@@ -227,6 +242,9 @@ class FortigateAdapter:
         self.model.aliases = dict(self.addresses)
         for name, item in self.services.items():
             self.model.aliases[name if name not in self.addresses else "service:" + name] = item
+
+    def _store(self, alias: Alias) -> None:
+        self.addresses[alias.name if alias.name not in self.addresses else "ipv6:" + alias.name] = alias
 
     def _address(self, node: Block) -> Tuple[Optional[FuzzySet], Tuple[str, ...]]:
         kind = node.get("type", "ipmask")
@@ -268,8 +286,8 @@ class FortigateAdapter:
         for transport in ("tcp", "udp", "sctp"):
             tokens = node.values(transport + "-portrange")
             if tokens:
-                ports, sources = _ranges(tokens)
-                result.append(Service(frozenset({transport}), ports, sources))
+                accepted, sources = _ranges(tokens)
+                result.append(Service(frozenset({transport}), accepted, sources))
         limited = node.get("fqdn") or node.get("iprange") not in ("", "0.0.0.0")
         return [Service(unknown=(name,))] if limited or not result else result
 
@@ -286,7 +304,7 @@ class FortigateAdapter:
         written = ANY if any(name in ("all", ANY) for name in names) else ",".join(names)
         return ("!" + written, result.inverted()) if negated else (written, result)
 
-    def _policy(self, node: Block, local: bool = False) -> Rule:
+    def _policy(self, node: Block, local: bool = False, old_ipv6: bool = False) -> Rule:
         vips = {item.id for item in self.model.forwards}
         groups = {group.name: group.values("member") for group in self.config.entries("firewall vipgrp")}
         named = node.values("dstaddr") + node.values("dstaddr6")
@@ -298,6 +316,8 @@ class FortigateAdapter:
         versions = frozenset(
             version for version, key in ((4, "srcaddr"), (6, "srcaddr6")) if node.values(key) or node.get("internet-service") == "enable"
         )
+        if old_ipv6:
+            versions = frozenset({6})
         names = node.values("service")
         services = [item for name in names for item in self._service(name)]
         if node.get("service-negate") == "enable":
@@ -306,10 +326,15 @@ class FortigateAdapter:
         conditions = [key for key in _CONDITIONS if node.get(key) not in ("", "disable")]
         if node.get("schedule", "always") != "always":
             conditions.append("schedule %s" % node.get("schedule"))
+        if self.policy_based and not local:
+            conditions.append("the policy-based NGFW mode, whose security policies are not evaluated")
+        for key in ("srcaddr6-negate", "dstaddr6-negate"):
+            if node.get(key) == "enable":
+                conditions.append(key)
         protocols = sorted({p for item in services for p in item.protocols})
         incoming = node.values("intf") if local else node.values("srcintf")
         return Rule(
-            id=node.name,
+            id=("ipv6-" if old_ipv6 else "") + node.name,
             node=node,
             action=PASS if node.get("action", "deny") in ("accept", "ipsec") else BLOCK,
             interface=",".join(incoming),
@@ -328,6 +353,8 @@ class FortigateAdapter:
             enabled=node.get("status", "enable") == "enable",
             log=node.get("logtraffic") in ("all", "utm"),
             conditions=tuple(conditions),
+            nat=None if local else node.get("nat") == "enable",
+            inspected=None if local else node.get("utm-status") == "enable" and bool(node.get("ips-sensor") or node.get("profile-group")),
             forwards=tuple(forwards),
             skips_forwarded=not local and not self.central_nat and node.get("match-vip") != "enable",
         )
@@ -379,8 +406,8 @@ class FortigateAdapter:
         return result
 
 
-def parse_fortigate(path: str) -> FortiConfig:
-    return parse_fortios(path)
+def parse_fortigate(path: str, vdom: str = "") -> FortiConfig:
+    return parse_fortios(path, vdom)
 
 
 def build(config: FortiConfig) -> Firewall:

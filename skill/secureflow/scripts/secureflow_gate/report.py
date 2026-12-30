@@ -252,8 +252,8 @@ class VerificationResult:
 def _verify_firewall(report: Dict[str, Any], config_override: Optional[str]) -> VerificationResult:
     """Verify a firewall report against the configuration file it was produced from."""
     errors: List[str] = []
-    integrity = report.get("integrity") if isinstance(report.get("integrity"), dict) else {}
-    config = report.get("config") if isinstance(report.get("config"), dict) else {}
+    sections = [report.get(name) for name in ("integrity", "config")]
+    integrity, config = (section if isinstance(section, dict) else {} for section in sections)
     if not integrity.get("report_sha256"):
         errors.append("Report has no report_sha256")
     elif integrity["report_sha256"] != compute_report_sha256(report):

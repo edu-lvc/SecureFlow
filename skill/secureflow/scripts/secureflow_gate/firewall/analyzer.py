@@ -214,6 +214,35 @@ def _analyze_admin_exposure(model: Firewall) -> ControlOutcome:
                 targets=[item.node],
             )
 
+    for account in model.administrators:
+        if account.second_factor or account.limited:
+            continue
+        _add_finding(
+            state,
+            "FW-ADMIN-006",
+            "admin-exposure",
+            "Administrator without second factor or trusted hosts",
+            "medium",
+            Status.UNVERIFIED if account.remote else Status.FAIL,
+            "The administrator %s can sign in from any address with %s."
+            % (account.name, "a remote account; its second factor is not visible here" if account.remote else "a password only"),
+            "Enable two-factor authentication or limit the account to trusted hosts.",
+            config.evidence(account.node),
+            targets=[account.node],
+        )
+    if model.weak_admin_crypto:
+        _add_finding(
+            state,
+            "FW-ADMIN-007",
+            "admin-exposure",
+            "Weak cryptography for administration",
+            "medium",
+            Status.FAIL,
+            "Administration accepts outdated cryptography: %s." % "; ".join(model.weak_admin_crypto),
+            "Enable strong-crypto and accept TLS 1.2 and TLS 1.3 only.",
+            config.evidence(webgui.node),
+        )
+
     if present and port not in ("443", "8443"):
         _add_finding(
             state,
@@ -448,6 +477,21 @@ def _analyze_rule_permissiveness(model: Firewall) -> ControlOutcome:
             targets=[rule.node],
         )
 
+    for rule in rules:
+        if rule.enabled and rule.action == PASS and rule.inspected is False and model.faces_wan(rule):
+            _add_finding(
+                state,
+                "FW-RULE-008",
+                "rule-permissiveness",
+                "Internet-facing policy without intrusion prevention",
+                "medium",
+                Status.UNVERIFIED,
+                "Policy %s accepts traffic from the Internet and has no active intrusion prevention sensor." % rule.id,
+                "Set an intrusion prevention sensor, or confirm that another system inspects this traffic.",
+                config.evidence(rule.node),
+                targets=[rule.node],
+            )
+
     for rule, ports in sensitive_port_rules:
         severity, result, context = _classify_sensitive_port_rule(model, rule)
         title, message_tpl, remediation = _SENSITIVE_RULE_COPY[context]
@@ -644,7 +688,8 @@ def _analyze_segmentation(model: Firewall) -> ControlOutcome:
                     )
                 )
 
-    for guest in _named("wifi", "wi-fi", "guest", "hotspot"):
+    guests = _named("wifi", "wi-fi", "guest", "hotspot")
+    for guest in guests:
         for lan in lans:
             allow, block = segment_access(model, guest, lan)
             if allow is not None:
@@ -670,6 +715,39 @@ def _analyze_segmentation(model: Firewall) -> ControlOutcome:
                         status=Status.PASS,
                         detail="Interface %s cannot reach the whole %s network: %s (rules for specific hosts may still exist)."
                         % (guest.name, lan.name, "rule %s blocks it" % block.id if block else "the default deny applies"),
+                        evidence=[config.evidence(block.node if block else filter_node)],
+                    )
+                )
+
+    # The purpose of the other segments is not in the file, so reachability is a question, not a pass.
+    named = {item.name for item in _named("dmz") + guests}
+    for segment in segments:
+        if segment.name in named:
+            continue
+        for lan in lans:
+            allow, block = segment_access(model, segment, lan)
+            if allow is not None:
+                _add_finding(
+                    state,
+                    "FW-SEG-004",
+                    "segmentation",
+                    "Segment can reach the LAN",
+                    "medium",
+                    Status.UNVERIFIED,
+                    "Rule %s (%s) lets segment %s (%s) reach the %s network. The file does not say whether this is intended."
+                    % (allow.id, allow.description or "no description", segment.name, segment.label or "no name", lan.name),
+                    "If the segment must be isolated, add a block rule from %s to the %s network before the broad "
+                    "allow rule." % (segment.name, lan.name),
+                    config.evidence(allow.node),
+                )
+            else:
+                state.checks.append(
+                    Check(
+                        id="segment-isolation",
+                        title="Segment isolation",
+                        status=Status.PASS,
+                        detail="Segment %s cannot reach the whole %s network: %s (rules for specific hosts may still exist)."
+                        % (segment.name, lan.name, "rule %s blocks it" % block.id if block else "the default deny applies"),
                         evidence=[config.evidence(block.node if block else filter_node)],
                     )
                 )

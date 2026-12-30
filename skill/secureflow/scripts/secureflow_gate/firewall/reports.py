@@ -19,7 +19,7 @@ from ..report import finalize_report
 
 LIMITATIONS = [
     "Static analysis of a configuration file. The auditor does not connect to a live firewall or execute remote commands.",
-    "pfSense, OPNsense and FortiGate (one VDOM) configurations are supported. Settings outside the documented checks are not read.",
+    "pfSense, OPNsense and FortiGate (one VDOM per report) configurations are supported. Settings outside the documented checks are not read.",
     "Rules are followed in the documented evaluation order. Schedules, users, remote lists, geography objects and dynamic names cannot be evaluated and leave the affected answer open.",
     "Routing is inferred from interface networks. Static routes, policy routing, outbound NAT and 1:1 NAT are not evaluated.",
     "VPN cryptographic details are not parsed beyond phase-1 mode and OpenVPN topology.",
@@ -80,6 +80,7 @@ def build_report(
             "version": config.version,
             "hostname": config.hostname,
             "domain": config.domain,
+            **({"vdom": config.vdom} if getattr(config, "vdom", "") else {}),
         },
         "config": {
             "path": config.abspath,
@@ -124,6 +125,8 @@ def render_markdown(report: Dict[str, Any]) -> str:
     lines.append("| Vendor | `%s` |" % device.get("vendor", ""))
     lines.append("| Version | `%s` |" % (device.get("version") or "unknown"))
     lines.append("| Hostname | `%s` |" % device.get("hostname", ""))
+    if device.get("vdom"):
+        lines.append("| VDOM | `%s` |" % device["vdom"])
     lines.append("| Config | `%s` |" % config.get("path", ""))
     lines.append("| Operation | `%s` |" % report.get("operation", "audit"))
     lines.append("| Started | `%s` |" % report.get("started_at", ""))

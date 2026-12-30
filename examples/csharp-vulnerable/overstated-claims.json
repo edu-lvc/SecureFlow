@@ -1,0 +1,17 @@
+{
+  "schema_version": "secureflow.claims/v1",
+  "claims": [
+    {
+      "control": "injection-prevention",
+      "status": "PASS",
+      "evidence": [
+        {
+          "path": "Services/OrderRepository.cs",
+          "line": 6,
+          "snippet": "public sealed class OrderRepository",
+          "sha256": "3b6da19ec6d917bdc7dede7ddfc973b97161e21f3d9422a90f48cdd1bac691ff"
+        }
+      ]
+    }
+  ]
+}

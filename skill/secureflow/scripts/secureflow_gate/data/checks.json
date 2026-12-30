@@ -786,6 +786,38 @@
       "atlas": []
     },
     {
+      "id": "FW-ADMIN-006",
+      "domain": "firewall",
+      "control": "admin-exposure",
+      "severity": "medium",
+      "title": "Administrator without second factor or trusted hosts",
+      "description": "An administrator account signs in with a password only and from any address (FortiGate). Remote accounts need review.",
+      "expected": "Each administrator has a second factor, a certificate or trusted hosts.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Enable two-factor authentication or limit the account to trusted hosts.",
+      "cwe": [
+        "CWE-308"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-ADMIN-007",
+      "domain": "firewall",
+      "control": "admin-exposure",
+      "severity": "medium",
+      "title": "Weak cryptography for administration",
+      "description": "The unit accepts outdated cryptography or TLS versions for administration (FortiGate).",
+      "expected": "strong-crypto is enabled and only TLS 1.2 and later are accepted.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Enable strong-crypto and accept TLS 1.2 and TLS 1.3 only.",
+      "cwe": [
+        "CWE-326"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
       "id": "FW-RULE-001",
       "domain": "firewall",
       "control": "rule-permissiveness",
@@ -894,6 +926,22 @@
       "atlas": []
     },
     {
+      "id": "FW-RULE-008",
+      "domain": "firewall",
+      "control": "rule-permissiveness",
+      "severity": "medium",
+      "title": "Internet-facing policy without intrusion prevention",
+      "description": "A policy accepts traffic from the Internet and has no active intrusion prevention sensor (FortiGate). Another system may inspect the traffic, so a person decides.",
+      "expected": "Published services are inspected.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Set an intrusion prevention sensor, or confirm that another system inspects this traffic.",
+      "cwe": [
+        "CWE-693"
+      ],
+      "owasp": [],
+      "atlas": []
+    },
+    {
       "id": "FW-NAT-001",
       "domain": "firewall",
       "control": "nat-security",
@@ -975,6 +1023,20 @@
       "expected": "Guest traffic to LAN is blocked first.",
       "evidence": "Configuration element, line and redacted excerpt.",
       "remediation": "Add a block rule before the allow rule.",
+      "cwe": [],
+      "owasp": [],
+      "atlas": []
+    },
+    {
+      "id": "FW-SEG-004",
+      "domain": "firewall",
+      "control": "segmentation",
+      "severity": "medium",
+      "title": "Segment can reach the LAN",
+      "description": "A network that is not named as DMZ or guest has a broad allow rule to the LAN. The purpose of the network is not in the file.",
+      "expected": "Segments reach the LAN only when that is intended.",
+      "evidence": "Configuration element, line and redacted excerpt.",
+      "remediation": "Add a block rule before the allow rule, or record why the access is needed.",
       "cwe": [],
       "owasp": [],
       "atlas": []

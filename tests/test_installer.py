@@ -12,6 +12,8 @@ from pathlib import Path
 
 from tests.support import REPO_ROOT
 
+from secureflow_gate import __version__
+
 INSTALLER = REPO_ROOT / "integrations" / "install.py"
 
 
@@ -43,6 +45,7 @@ class InstallerTests(unittest.TestCase):
             marker = json.loads((destination / ".secureflow-install.json").read_text(encoding="utf-8"))
             self.assertEqual("opencode", marker["agent"])
             self.assertEqual("project", marker["scope"])
+            self.assertEqual(__version__, marker["version"])
 
     def test_project_install_all_agents(self) -> None:
         with tempfile.TemporaryDirectory(prefix="secureflow-install-") as directory:

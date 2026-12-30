@@ -1,0 +1,38 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "c0d90540404bcc6d6aabac62849b9ac4e099ef666f26f7edcdbb014d5dc45c1b",
+  "reason": "Devices of the IoT network must not reach the LAN.",
+  "operations": [
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "block",
+        "interface": "opt1",
+        "source": "opt1",
+        "destination": "lan",
+        "protocol": "any",
+        "log": true,
+        "description": "IoT must not reach the LAN"
+      },
+      "position": {
+        "before": "2b000000-0000-4000-8000-000000000001"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "from": "opt1",
+      "to": "lan",
+      "protocol": "tcp",
+      "port": 445,
+      "expect": "block"
+    },
+    {
+      "from": "opt1",
+      "to": "internet",
+      "protocol": "tcp",
+      "port": 443,
+      "expect": "pass"
+    }
+  ]
+}

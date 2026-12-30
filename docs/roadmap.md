@@ -11,9 +11,9 @@ based on pilot feedback, security reports, and ecosystem demand.
 4. Add depth to one ecosystem before adding shallow coverage to many.
 5. Keep the gate dependency-free and safe by default.
 
-## 0.3 — Evidence platform
+## 1.0 — Evidence platform
 
-Status: implemented on the development branch, not released.
+Status: ready for release, not tagged.
 
 - [x] Workspaces with application, firewall, Wazuh and agent targets, and profiles.
 - [x] Ledger, verification, comparison and accepted risks with expiry.
@@ -21,14 +21,26 @@ Status: implemented on the development branch, not released.
 - [x] Wazuh configuration audit, event export and rules.
 - [x] SARIF, HTML, Markdown and JSON exports; gate on new findings.
 - [x] Local web console.
-- [x] OPNsense and FortiGate, packet questions, and firewall edits with preview and confirmation.
+- [x] pfSense, OPNsense and FortiGate, with VDOMs and IPv6: audit, questions and confirmed edits.
+- [x] Approval hook for Claude Code.
+- [x] Examples that the test suite runs.
+- [x] Compatibility policy for commands and formats.
+
+### Criteria that 1.0 does not meet
+
+An earlier version of this page listed criteria for a stable release. Version 1.0 promises stable
+**interfaces** and does not claim the following, which remain open:
+
+- [ ] A second application ecosystem with the depth of the C# profile.
+- [ ] Evidence from pilots in several real projects.
+- [ ] An independent security review of the parsers, the installer and the integrity logic.
+- [ ] Imports of edited configurations into lab devices.
 
 ## Next
 
-- [ ] Verify the Claude Code hook in a live session, and the probes with real agents.
-- [ ] Load the generated rules in a Wazuh test manager.
 - [ ] Import edited configurations into pfSense, OPNsense and FortiGate lab devices.
-- [ ] Run the CI workflow on hosted runners.
+- [ ] Load the generated rules in a Wazuh test manager.
+- [ ] Run the injection probes with real agents.
 - [ ] External anchor for the newest ledger entry, such as a signed Git tag.
 - [ ] Compare a log with the agent transcript to find calls that were not recorded.
 - [ ] Detect changes of MCP server definitions between assessments.
@@ -67,7 +79,7 @@ fixtures before it is described as supported.
 ## Rule packs and schemas
 
 - [ ] Rule-pack versioning and compatibility checks for third-party packs.
-- [ ] Compatibility policy and JSON Schema for the assessment record.
+- [ ] JSON Schema for the assessment record and the firewall edit request.
 - [ ] Optional Sigstore signatures for exported records.
 
 ## Agent compatibility verification
@@ -78,16 +90,6 @@ fixtures before it is described as supported.
 - [ ] Tested permission and hook examples only for agents that document those features.
 - [ ] Installation verification that checks both file layout and agent-visible skill listing.
 - [ ] Clear deprecation policy for agent-specific templates.
-
-## 1.0 — Stable release criteria
-
-- [ ] At least two ecosystems with test depth comparable to the C# profile.
-- [ ] No known false `PASS` in the supported rule set, or documented and bounded exceptions.
-- [ ] Stable report schema with a compatibility policy.
-- [ ] Reproducible CI runs on Windows, Linux, and macOS.
-- [ ] Pilot evidence from multiple real projects, including known limitations.
-- [ ] Independent security review of the gate, parser, installer, and report integrity logic.
-- [ ] Documentation that distinguishes verified compatibility from intended compatibility.
 
 ## Out of scope
 

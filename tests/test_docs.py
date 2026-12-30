@@ -14,7 +14,7 @@ from secureflow_gate.cli import build_parser
 
 PAGES = [REPO_ROOT / name for name in ("README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md")] + sorted(
     path for path in (REPO_ROOT / "docs").rglob("*.md") if "samples" not in path.parts or path.name == "README.md"
-)
+) + sorted((REPO_ROOT / "integrations").rglob("*.md")) + sorted((REPO_ROOT / "examples").glob("**/README.md"))
 _COMMAND = re.compile(r"^\s*(?:\$ )?(?:secureflow|python \S*secureflow-gate\.py) ([a-z][a-z-]+)([^\n#|>]*)", re.M)
 
 

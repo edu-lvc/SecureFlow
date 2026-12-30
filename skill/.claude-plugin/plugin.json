@@ -1,0 +1,11 @@
+{
+  "name": "secureflow",
+  "version": "1.0.0",
+  "description": "Security workflow with verifiable evidence for code, firewall configurations, Wazuh and AI agents",
+  "author": {"name": "SecureFlow contributors"},
+  "homepage": "https://github.com/edu-lvc/SecureFlow",
+  "repository": "https://github.com/edu-lvc/SecureFlow",
+  "license": "MIT",
+  "keywords": ["security", "firewall", "pfsense", "opnsense", "fortigate", "wazuh", "ai-agents"],
+  "skills": ["./secureflow"]
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "fbcf06e7646aa1ccb03dd714d3a88d65091276761b98c4e3d47662a0dcab7195",
+  "reason": "The block rule is placed after the rule that already allows the traffic.",
+  "operations": [
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "block",
+        "interface": "opt1",
+        "source": "opt1",
+        "destination": "lan",
+        "protocol": "any",
+        "description": "Too late"
+      },
+      "position": "last"
+    }
+  ],
+  "expect": []
+}

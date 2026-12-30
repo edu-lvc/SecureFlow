@@ -56,16 +56,16 @@ On Linux or macOS, use `.venv-package/bin/python` and `.venv-package/bin/securef
 | `skill/secureflow/references/` | On-demand guidance loaded by the agent. |
 | `skill/secureflow/assets/` | Copies of threat-model, claims, policy, and report templates. |
 | `skill/secureflow/scripts/secureflow_gate/` | Python gate package. |
-| `examples/` | Buildable secure and intentionally vulnerable ASP.NET Core applications. |
+| `examples/` | Synthetic inputs for every command, and two ASP.NET Core applications. |
 | `integrations/` | Installer and optional agent-specific templates. |
 | `tests/` | Standard-library `unittest` suite and fixtures. |
 | `docs/` | Documentation, sample results and development records. |
-| `tools/` | Generator of the check reference. |
+| `tools/` | Generator of the check reference, and hash update for the example edit requests. |
 
 ## Adding or changing a rule
 
 1. Choose the owning control: `input-validation`, `authentication`, `authorization`,
-   `secrets-management`, or `injection-prevention`.
+   `secrets-management`, `injection-prevention`, or `security-logging`.
 2. Add the rule to the appropriate pack in
    `skill/secureflow/scripts/secureflow_gate/rulepacks/`.
 3. Include a unique `SF-<AREA>-<NNN>` ID, severity, confidence, message, remediation, and at
@@ -78,6 +78,12 @@ On Linux or macOS, use `.venv-package/bin/python` and `.venv-package/bin/securef
 
 Regex rules are line-oriented and must remain bounded. Avoid catastrophic backtracking. Prefer
 an analyzer for framework semantics that a regex cannot express safely.
+
+## Adding an example
+
+Put synthetic input in `examples/` and the commands in the README of that folder, each on one line and
+with `# exit <code>` if the code is not 0. `tests/test_examples.py` runs them. After you change an example
+firewall, run `python tools/update_examples.py`.
 
 ## Adding an analyzer
 
@@ -140,7 +146,7 @@ committed by mistake, rotate it first; removing the file is not sufficient.
 ## Pull request checklist
 
 - [ ] The change has a focused purpose and an English description.
-- [ ] `python tests/run_parallel.py` and `ruff check skill integrations tests tools` pass.
+- [ ] `python tests/run_parallel.py`, `ruff check skill integrations tests tools` and `mypy` pass.
 - [ ] `python tests/ci_gate_smoke.py` passes.
 - [ ] Both example applications build, if the change affects C# parsing or examples.
 - [ ] New rules have positive and negative tests.

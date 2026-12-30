@@ -13,8 +13,8 @@ written into agent configuration by the installer.
 | GitHub Copilot | `copilot` | `.github/skills/secureflow` | `~/.copilot/skills/secureflow` |
 
 Installation paths are based on the vendors' published documentation and are covered by the
-installer tests. Live discovery and invocation inside each agent were not automated in this
-release candidate; verify the skill appears in your installed agent version before relying on
+installer tests. Live discovery and invocation inside each agent are not automated; Claude
+Code was tried by hand. Verify the skill appears in your installed agent version before relying on
 implicit invocation.
 
 ## Install
@@ -55,6 +55,7 @@ The installer copies the entire skill, validates the installed `SKILL.md`, and w
   `.github/instructions/secureflow.instructions.md`.
 - `copilot/secureflow.prompt.md` — optional reusable prompt file. Copy it to
   `.github/prompts/secureflow.prompt.md`.
+- Claude Code can also install the skill as a plugin from this repository; see its notes.
 - `claude-code/README.md` — Claude Code-specific notes. No hook is required for the skill.
 - `claude-code/settings-hook.example.json` — optional hook that records tool calls.
 - `siem/wazuh/` — optional converter from Sigma rules to Wazuh rule drafts.

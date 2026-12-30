@@ -1,0 +1,36 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "c0d90540404bcc6d6aabac62849b9ac4e099ef666f26f7edcdbb014d5dc45c1b",
+  "reason": "Cameras record locally and must not connect to the Internet.",
+  "operations": [
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "block",
+        "interface": "opt1",
+        "source": "CAMERAS",
+        "destination": "any",
+        "protocol": "any",
+        "log": true,
+        "description": "Cameras stay local"
+      },
+      "position": "first"
+    }
+  ],
+  "expect": [
+    {
+      "from": "10.40.50.20",
+      "to": "internet",
+      "protocol": "tcp",
+      "port": 443,
+      "expect": "block"
+    },
+    {
+      "from": "10.40.50.99",
+      "to": "internet",
+      "protocol": "tcp",
+      "port": 443,
+      "expect": "pass"
+    }
+  ]
+}

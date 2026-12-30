@@ -1,0 +1,15 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "c0d90540404bcc6d6aabac62849b9ac4e099ef666f26f7edcdbb014d5dc45c1b",
+  "reason": "Send logs to the collector in the LAN.",
+  "operations": [
+    {
+      "op": "set",
+      "setting": "syslog.servers",
+      "value": [
+        "10.40.0.50"
+      ]
+    }
+  ],
+  "expect": []
+}

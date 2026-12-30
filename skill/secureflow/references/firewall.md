@@ -1,7 +1,7 @@
 # Firewall configurations
 
 Read this before you audit or change a firewall configuration. Supported files: pfSense and OPNsense
-`config.xml`, and FortiGate (FortiOS) `.conf` with policies in one VDOM. SecureFlow works on files and
+`config.xml`, and FortiGate (FortiOS) `.conf`. SecureFlow works on files and
 never connects to a firewall.
 
 ## Rules for the agent
@@ -65,8 +65,12 @@ Operations: `add_rule`, `update_rule`, `enable_rule`, `disable_rule`, `delete_ru
 - `add_forward`: `interface`, `protocol`, `source`, `external_port`, `target`, `local_port`,
   `description`. The accepting rule is created too. After you change or delete a forward on OPNsense,
   the preview warns about a rule that "still accepts" its traffic. Ask whether to disable it.
+- FortiGate: a backup with several VDOMs needs `--vdom <name>` when reading and `"vdom": "<name>"` in the
+  request. Rules accept `nat` (true or false), `ips_sensor` and `"ip_version": "ipv6"`.
 - FortiGate: rules and forwards need `to_interface`. Access to the unit itself is the setting
   `interface.management` with an `interface`. Offer `--commands` to get CLI commands.
+
+Complete requests for common tasks are in `firewall-recipes.md`.
 
 ## When an edit is refused
 
@@ -81,10 +85,10 @@ Operations: `add_rule`, `update_rule`, `enable_rule`, `disable_rule`, `delete_ru
 
 | Control | What it checks |
 | --- | --- |
-| `admin-exposure` | WebGUI, SSH and Telnet administration, cleartext HTTP |
+| `admin-exposure` | WebGUI, SSH and Telnet administration, cleartext HTTP; FortiGate administrators and weak cryptography |
 | `rule-permissiveness` | Broad WAN rules, sensitive ports, conflicting rules and rules that never apply |
 | `nat-security` | Port forwards to sensitive ports or from any source |
-| `segmentation` | DMZ and guest networks that reach the internal network, following rule order |
+| `segmentation` | DMZ, guest and other segments that reach the internal network, following rule order |
 | `logging-ntp` | Remote logs and time synchronization |
 | `vpn-security` | IPsec aggressive mode, OpenVPN shared keys |
 | `interface-security` | Disabled interfaces, private WAN address |
@@ -93,4 +97,5 @@ Operations: `add_rule`, `update_rule`, `enable_rule`, `disable_rule`, `delete_ru
 ## Limits
 
 Static routes, policy routing, outbound NAT and 1:1 NAT are not evaluated. Schedules, users, remote
-lists and country objects give `unknown`. The file can differ from the running configuration.
+lists, country objects and policy-based NGFW mode give `unknown`. FortiGate policies in
+`firewall policy6` can be read but not edited. The file can differ from the running configuration.

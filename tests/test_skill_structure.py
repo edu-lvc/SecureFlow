@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import re
 import unittest
 
-from tests.support import SKILL_DIR, read_frontmatter
+from tests.support import REPO_ROOT, SKILL_DIR, read_frontmatter
 
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
@@ -27,6 +28,21 @@ class SkillStructureTests(unittest.TestCase):
         self.assertLessEqual(len(metadata.get("compatibility", "")), 500)
         self.assertTrue(body.strip(), "SKILL.md body must not be empty")
 
+    def test_versions_agree(self) -> None:
+        from secureflow_gate import __version__
+
+        plugin = json.loads((REPO_ROOT / "skill" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(__version__, plugin["version"])
+        for path, expected in (
+            (SKILL_DIR / "SKILL.md", '  version: "%s"'),
+            (SKILL_DIR / "references" / "agent-compatibility.md", '  version: "%s"'),
+            (REPO_ROOT / "pyproject.toml", 'version = "%s"'),
+            (REPO_ROOT / "README.md", "**Version** %s"),
+            (REPO_ROOT / "CHANGELOG.md", "## [%s]"),
+        ):
+            with self.subTest(path=path.name):
+                self.assertIn(expected % __version__, path.read_text(encoding="utf-8"))
+
     def test_skill_is_small_enough_for_progressive_disclosure(self) -> None:
         lines = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8").splitlines()
         self.assertLess(len(lines), 500, "SKILL.md should stay below 500 lines")
@@ -41,6 +57,9 @@ class SkillStructureTests(unittest.TestCase):
             "references/gate.md",
             "references/agent-compatibility.md",
             "references/reporting.md",
+            "references/firewall.md",
+            "references/firewall-recipes.md",
+            "references/assessment.md",
             "assets/threat-model-template.md",
             "assets/security-requirements-template.md",
             "assets/claims-template.json",
@@ -73,8 +92,6 @@ class SkillStructureTests(unittest.TestCase):
                     self.assertTrue(destination.exists(), "%s -> %s" % (path, target))
 
     def test_json_assets_are_valid(self) -> None:
-        import json
-
         for path in sorted(SKILL_DIR.rglob("*.json")):
             with self.subTest(path=str(path)):
                 json.loads(path.read_text(encoding="utf-8"))

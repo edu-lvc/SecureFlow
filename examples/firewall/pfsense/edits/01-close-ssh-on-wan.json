@@ -1,0 +1,27 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "fbcf06e7646aa1ccb03dd714d3a88d65091276761b98c4e3d47662a0dcab7195",
+  "reason": "The integrator has finished; SSH must not be reachable from the Internet.",
+  "operations": [
+    {
+      "op": "disable_rule",
+      "id": "1700000101"
+    }
+  ],
+  "expect": [
+    {
+      "from": "internet",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 22,
+      "expect": "block"
+    },
+    {
+      "from": "lan",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 22,
+      "expect": "pass"
+    }
+  ]
+}

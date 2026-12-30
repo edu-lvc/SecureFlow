@@ -1,0 +1,68 @@
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "fbcf06e7646aa1ccb03dd714d3a88d65091276761b98c4e3d47662a0dcab7195",
+  "reason": "Only the administrators' computers may open the WebGUI and SSH from the LAN side networks.",
+  "operations": [
+    {
+      "op": "add_alias",
+      "name": "MGMT_PORTS",
+      "type": "port",
+      "values": [
+        "22",
+        "8443"
+      ],
+      "description": "Administration ports"
+    },
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "block",
+        "interface": "opt1",
+        "source": "any",
+        "destination": "firewall",
+        "protocol": "tcp",
+        "port": "MGMT_PORTS",
+        "log": true,
+        "description": "No administration from the DMZ"
+      },
+      "position": "first"
+    },
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "block",
+        "interface": "opt2",
+        "source": "any",
+        "destination": "firewall",
+        "protocol": "tcp",
+        "port": "MGMT_PORTS",
+        "log": true,
+        "description": "No administration from the guest network"
+      },
+      "position": "first"
+    }
+  ],
+  "expect": [
+    {
+      "from": "opt1",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 8443,
+      "expect": "block"
+    },
+    {
+      "from": "opt2",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 22,
+      "expect": "block"
+    },
+    {
+      "from": "lan",
+      "to": "firewall",
+      "protocol": "tcp",
+      "port": 8443,
+      "expect": "pass"
+    }
+  ]
+}

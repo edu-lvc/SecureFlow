@@ -77,10 +77,24 @@ Each defect below was reproduced with a failing test before the correction.
 | Identical rules were renumbered during a request | A later operation failed or could reach the wrong copy |
 | Deleting an OPNsense port forward left its rule | Now reported in the preview |
 
+## 9. Approval hook, FortiGate and version 1.0.0
+
+- The approval hook was merged in pull request 2 after its denials were tried in a live session.
+- FortiGate gained VDOMs, IPv6 policies, NAT, IPS sensors and administrator checks.
+- Examples were written for every command, and a test runs them.
+- The skill was tried with plain requests in Claude Code. One review request did not load it, so the
+  description was changed and tried again.
+
+| Defect found while writing examples | Effect |
+| --- | --- |
+| Segments not named DMZ or guest were not evaluated | An IoT network that reached the LAN passed |
+| The GitHub Actions template called a script of this repository | It failed in every other repository |
+| The installer wrote version 0.1.0 | The marker of an installed skill was wrong |
+
 ## Limitations of this session
 
 - No live Wazuh, firewall or agent was available, so these integrations are not verified live.
-- Tests ran on Windows only.
+- Local tests ran on Windows only; the hosted workflow added Linux.
 - No independent person reviewed the changes.
 
 ## Next priorities

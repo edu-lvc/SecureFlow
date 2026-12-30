@@ -36,13 +36,14 @@ def detect_vendor(data: bytes) -> str:
     return ""
 
 
-def build_firewall(path: str, data: bytes, vendor: str) -> Firewall:
+def build_firewall(path: str, data: bytes, vendor: str, vdom: str = "") -> Firewall:
     """Build the model from bytes, for a configuration that is not on disk."""
-    config = fortios_config(path, data) if vendor == "fortigate" else xml_config(path, data, vendor)
+    config = fortios_config(path, data, vdom) if vendor == "fortigate" else xml_config(path, data, vendor)
     return _VENDORS[vendor][2](config)
 
 
-def load_firewall(path: str, vendor: str = "auto") -> Firewall:
+def load_firewall(path: str, vendor: str = "auto", vdom: str = "") -> Firewall:
+    """Read a configuration. ``vdom`` selects one virtual domain of a FortiGate backup."""
     if vendor == "auto":
         if not Path(path).is_file():
             raise FirewallError("Configuration file not found: %s" % path)
@@ -56,4 +57,8 @@ def load_firewall(path: str, vendor: str = "auto") -> Firewall:
     if vendor not in _VENDORS:
         raise FirewallError("Unsupported firewall vendor: %s" % vendor)
     _, parse, build = _VENDORS[vendor]
+    if vendor == "fortigate":
+        return build(fortigate.parse_fortigate(path, vdom))
+    if vdom:
+        raise FirewallError("VDOMs only exist on FortiGate.")
     return build(parse(path))

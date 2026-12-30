@@ -84,6 +84,8 @@ class Rule:
     conditions: Tuple[str, ...] = ()  # match options that cannot be evaluated from the export
     forwards: Tuple[str, ...] = ()  # port forwards named as destination
     link: str = ""  # associated port forward
+    nat: Optional[bool] = None  # FortiOS: source NAT set in the policy
+    inspected: Optional[bool] = None  # FortiOS: an intrusion prevention sensor is active
     skips_forwarded: bool = False  # FortiOS: ordinary destinations do not match published traffic
 
     def on(self, name: str) -> bool:
@@ -105,7 +107,7 @@ class Rule:
             "interface": self.interface or ANY,
             **({} if self.out_interfaces == (ANY,) else {"to_interface": ",".join(self.out_interfaces)}),
             "direction": self.direction,
-            "ip_version": {(4,): "ipv4", (6,): "ipv6"}.get(tuple(sorted(self.versions)), "both"),
+            "ip_version": "both" if len(self.versions) > 1 else "ipv6" if 6 in self.versions else "ipv4",
             "protocol": self.protocol,
             "source": self.source or ANY,
             "destination": self.destination or ANY,
@@ -114,6 +116,7 @@ class Rule:
             "quick": self.quick,
             "floating": self.floating,
             "description": self.description,
+            **({"nat": self.nat} if self.nat is not None else {}),
             **({"conditions": list(self.conditions)} if self.conditions else {}),
         }
 
@@ -169,6 +172,8 @@ class Interface:
     address: str = ""  # as written: an address, dhcp, pppoe...
     ip_set: FuzzySet = FuzzySet()
     network: FuzzySet = FuzzySet()
+    ip6_set: FuzzySet = FuzzySet()
+    network6: FuzzySet = FuzzySet()
     ipv6: str = ""
     wan: bool = False
     enabled: bool = True
@@ -184,6 +189,7 @@ class Interface:
             "name": self.name,
             "label": self.label,
             "address": self.address,
+            **({"address_ipv6": self.ipv6} if self.ipv6 else {}),
             "role": "wan" if self.wan else "internal",
             "enabled": self.enabled,
             **({"management": list(self.management)} if self.management is not None else {}),
@@ -210,6 +216,17 @@ class AdminService:
     protocol: str = ""
     port: str = ""
     node: Any = None
+
+
+@dataclass
+class Administrator:
+    """An account of the unit itself, where the export describes how it is protected."""
+
+    name: str
+    node: Any
+    limited: bool = False  # only from trusted hosts
+    second_factor: bool = False
+    remote: bool = False  # authenticated by another server
 
 
 @dataclass
@@ -242,6 +259,9 @@ class Firewall:
     # FortiOS decides access to its own services per interface instead of with rules.
     interface_management: bool = False
     trusted_hosts: Optional[FuzzySet] = None
+    administrators: List[Administrator] = field(default_factory=list)
+    weak_admin_crypto: List[str] = field(default_factory=list)
+    central_nat: bool = False
 
     @property
     def vendor(self) -> str:

@@ -1,0 +1,6 @@
+{
+  "schema_version": "secureflow.agent-policy/v1",
+  "description": "A review agent that reads the repository and changes nothing.",
+  "tools": {"allow": ["Read", "Grep", "Glob"]},
+  "paths": {"deny": ["**/.env", "**/.env.*", "**/*.pem"]}
+}

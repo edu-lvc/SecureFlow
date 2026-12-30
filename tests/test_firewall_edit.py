@@ -24,6 +24,7 @@ from secureflow_gate.firewall.simulate import evaluate
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "firewall"
 OPNSENSE = FIXTURES / "opnsense-mvc.xml"
+MULTI = REPO_ROOT / "tests" / "fixtures" / "firewall" / "fortigate-vdoms.conf"
 FORTIGATE = FIXTURES / "fortigate.conf"
 
 PFSENSE_XML = """<?xml version="1.0"?>
@@ -149,7 +150,7 @@ class EditCase(unittest.TestCase):
 
     def request(self, *operations, **extra):
         return {
-            "schema_version": EDIT_SCHEMA, "config_sha256": load_firewall(str(self.path)).config.sha256,
+            "schema_version": EDIT_SCHEMA, "config_sha256": load_firewall(str(self.path), vdom=extra.get("vdom", "")).config.sha256,
             "reason": "test", "operations": list(operations), **extra,
         }
 
@@ -441,21 +442,23 @@ class PropertyTests(EditCase):
     """Seeded random edits: whatever is asked, only the addressed object may change."""
 
     def test_random_edits_change_only_their_object(self) -> None:
-        for source in (None, OPNSENSE, FORTIGATE):
+        for source, vdom in ((None, ""), (OPNSENSE, ""), (FORTIGATE, ""), (MULTI, "office")):
             if source is not None:
                 self.use(source)
             chance = random.Random(7)
             applied = 0
             for _ in range(40):
-                model = load_firewall(str(self.path))
+                model = load_firewall(str(self.path), vdom=vdom)
                 names = [item.name for item in model.interfaces]
                 rule = {
                     "action": chance.choice(["pass", "block"]), "interface": chance.choice(names), "protocol": "tcp",
                     "source": chance.choice(["any", "10.0.0.7", *names]), "destination": chance.choice(["any", *names]),
                     "port": str(chance.randrange(1, 65536)), "description": "a & b %d" % chance.randrange(9),
                 }
-                if source is FORTIGATE:
-                    rule["to_interface"] = chance.choice(names)
+                if model.vendor == "fortigate":
+                    rule.update({"to_interface": chance.choice(names), "nat": chance.random() < 0.5})
+                if vdom and chance.random() < 0.5:
+                    rule.update({"ip_version": "ipv6", "source": chance.choice(["any", "2001:db8:20::7", "port2"]), "destination": "any"})
                 target = chance.choice(model.rules).id
                 other = chance.choice(model.rules).id
                 op = chance.choice([
@@ -465,7 +468,7 @@ class PropertyTests(EditCase):
                     {"op": "move_rule", "id": target, "position": {"before": other}},
                 ])
                 try:
-                    result = self.edit(op, allow=("new-findings", "lockout", "no-effect"))
+                    result = self.edit(op, allow=("new-findings", "lockout", "no-effect"), **({"vdom": vdom} if vdom else {}))
                 except EditError:
                     continue  # nothing to change, or another evaluation group
                 applied += 1

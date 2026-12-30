@@ -42,7 +42,7 @@ EDIT_SCHEMA = "secureflow.firewall.edit/v1"
 RECORD_SCHEMA = "secureflow.firewall.edit-record/v1"
 WAIVABLE = ("new-findings", "lockout", "no-effect")
 _MAX_OPERATIONS = 200
-_REQUEST = ("schema_version", "config_sha256", "reason", "operations", "expect")
+_REQUEST = ("schema_version", "config_sha256", "reason", "vdom", "operations", "expect")
 _EXPECT = ("from", "to", "protocol", "port", "interface", "expect")
 _SEVERITY = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 Editor = Union[PfEditor, FortigateEditor]
@@ -97,6 +97,10 @@ class EditResult:
     def sha256(self) -> str:
         return hashlib.sha256(self.data).hexdigest()
 
+    @property
+    def vdom(self) -> str:
+        return getattr(self.after.config, "vdom", "")
+
     def to_dict(self, written: Optional[str] = None) -> Dict[str, Any]:
         """The change record: what was asked, what it does and who can verify it."""
         return {
@@ -104,6 +108,7 @@ class EditResult:
             "tool": {"name": "secureflow-gate", "version": __version__},
             "created_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
             "vendor": self.vendor,
+            **({"vdom": self.vdom} if self.vdom else {}),
             "config": Path(self.path).name,
             "config_sha256": self.before.config.sha256,
             "result_sha256": self.sha256,
@@ -277,9 +282,9 @@ class _Session:
         if name == "add_alias":
             label = values.object_name(op["name"])
             kind = values.choice(op["type"], "type", ALIAS_TYPES)
-            entries = values.alias_values(op["values"], kind, label)
-            editor.add_alias(label, kind, entries, description or "")
-            return {"id": label, "summary": "%s alias with %d value(s)" % (kind, len(entries))}
+            fresh = values.alias_values(op["values"], kind, label)
+            editor.add_alias(label, kind, fresh, description or "")
+            return {"id": label, "summary": "%s alias with %d value(s)" % (kind, len(fresh))}
         label = text_value(op["name"], "name")
         alias = editor.model.aliases.get(label)
         if alias is None:
@@ -292,7 +297,7 @@ class _Session:
             return {"id": label, "summary": "deleted"}
         if "values" not in op and description is None:
             raise EditError("update_alias needs values or description.")
-        entries = None
+        entries: Optional[List[str]] = None
         if "values" in op:
             kind = {"service": "port", "ipmask": "network", "group": "network", "iprange": "network"}.get(alias.type, alias.type)
             if kind not in ALIAS_TYPES:
@@ -378,7 +383,8 @@ def _describe(rule: Rule) -> str:
 
 def _findings(model: Firewall, known: Dict[str, Optional[str]]) -> Dict[Tuple[str, str], Dict[str, Any]]:
     """Findings keyed by check and object, so that a moved line is not a new finding."""
-    names = {model.config.locator(item.node): item.id for item in [*model.rules, *model.forwards]}
+    items: List[Union[Rule, Forward]] = [*model.rules, *model.forwards]
+    names = {model.config.locator(item.node): item.id for item in items}
     result: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for _, outcome in analyze_firewall(model):
         for finding in outcome.findings:
@@ -387,7 +393,7 @@ def _findings(model: Firewall, known: Dict[str, Optional[str]]) -> Dict[Tuple[st
                 name = names.get(locator, locator)
                 subjects.append(known.get(name) or name)
             key = (finding.rule_id, ",".join(sorted(subjects)))
-            entry = {
+            entry: Dict[str, Any] = {
                 "rule_id": finding.rule_id, "title": finding.title, "severity": finding.severity,
                 "result": finding.result.value, "message": finding.message, "objects": subjects,
             }
@@ -443,10 +449,10 @@ def _questions(before: Firewall, after: Firewall) -> List[Tuple[str, str, str, O
     for wan in [item.name for item in after.wans if item.enabled]:
         questions += [("internet", "firewall", "tcp", port, wan) for port in sorted(admin | published)[:60]]
     for rule in changed[:20]:
-        target = rule.destination_set.certain
+        named = rule.destination_set.certain
         # A specific destination deserves its own question; "any" is covered above.
-        if len(target) == 1 and target[0][0] in (4, 6) and target[0][1] == target[0][2]:
-            address = str(ipaddress.IPv4Address(target[0][1]) if target[0][0] == 4 else ipaddress.IPv6Address(target[0][1]))
+        if len(named) == 1 and named[0][0] in (4, 6) and named[0][1] == named[0][2]:
+            address = str(ipaddress.IPv4Address(named[0][1]) if named[0][0] == 4 else ipaddress.IPv6Address(named[0][1]))
             origins = [name for name in rule.interfaces if after.interface(name)] if ANY not in rule.interfaces else inside
             for origin in origins[:6]:
                 item = after.interface(origin)
@@ -524,6 +530,10 @@ def _guard(result: EditResult, session: _Session, allow: Sequence[str], expect: 
             )
         if not rule.log and rule.action == PASS and after.faces_wan(rule):
             result.warnings.append("Rule %s accepts traffic from the Internet without logging." % rule.id)
+        if rule.nat is False and rule.action == PASS and not after.central_nat and 4 in rule.versions and any(
+            item.name in rule.out_interfaces for item in after.wans
+        ) and not after.faces_wan(rule):
+            result.warnings.append("Rule %s lets traffic out to the Internet without NAT; private addresses get no answer." % rule.id)
     active = {(item.interface, item.target, item.local_port) for item in after.forwards if item.enabled}
     # Not every product links a port forward to its rule, so a rule can be left behind.
     left = {(item.interface, item.target, item.local_port) for item in session.retired} - active
@@ -564,6 +574,7 @@ def prepare_edit(path: str, request: Any, vendor: str = "auto", allow: Sequence[
     parsed = [_operation(entry, index) for index, entry in enumerate(operations)]
     expected = [_expectation(entry, index) for index, entry in enumerate(expect)]
     reason = text_value(data.get("reason", ""), "reason", 1000)
+    vdom = text_value(data.get("vdom", ""), "vdom")
 
     if not Path(path).is_file():
         raise FirewallError("Configuration file not found: %s" % path)
@@ -575,7 +586,9 @@ def prepare_edit(path: str, request: Any, vendor: str = "auto", allow: Sequence[
     vendor = detect_vendor(raw) if vendor == "auto" else vendor
     if vendor not in VENDORS:
         raise EditError("Could not recognize the firewall configuration in %s." % path)
-    editor: Editor = FortigateEditor(path, raw) if vendor == "fortigate" else PfEditor(path, raw, vendor)
+    editor: Editor = FortigateEditor(path, raw, vdom) if vendor == "fortigate" else PfEditor(path, raw, vendor)
+    if vdom and vendor != "fortigate":
+        raise EditError("vdom only exists on FortiGate.")
     before = editor.model
     session = _Session(editor)
     done = []

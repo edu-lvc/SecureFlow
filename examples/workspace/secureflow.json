@@ -1,0 +1,23 @@
+{
+  "schema_version": "secureflow.workspace/v1",
+  "name": "Example company (synthetic)",
+  "owner": "Security team",
+  "scope": "Two firewalls, two VDOMs of a FortiGate, the SIEM, one application and the coding agent",
+  "evidence_ttl_days": 30,
+  "policy": "accepted-risks.json",
+  "targets": [
+    {"id": "orders-api", "kind": "application", "path": "../csharp-secure/SecureOrders.Api", "external": true},
+    {"id": "office-fw", "kind": "pfsense", "path": "../firewall/pfsense/config.xml", "external": true},
+    {"id": "branch-fw", "kind": "opnsense", "path": "../firewall/opnsense/config.xml", "external": true},
+    {"id": "campus-office", "kind": "fortigate", "path": "../firewall/fortigate/multi-vdom.conf", "vdom": "office", "external": true},
+    {"id": "campus-plant", "kind": "fortigate", "path": "../firewall/fortigate/multi-vdom.conf", "vdom": "plant", "external": true},
+    {"id": "siem", "kind": "wazuh", "path": "../wazuh/hardened.conf", "external": true},
+    {"id": "agent", "kind": "agent", "path": "../agent-security/hardened", "external": true},
+    {"id": "agent-activity", "kind": "agent-trace", "path": "../agent-security/traces/developer-ok.jsonl", "policy": "../agent-security/policies/developer.json", "external": true}
+  ],
+  "profiles": {
+    "firewalls": ["office-fw", "branch-fw", "campus-office", "campus-plant"],
+    "agents": ["agent", "agent-activity"],
+    "release": ["orders-api", "siem", "agent", "agent-activity"]
+  }
+}

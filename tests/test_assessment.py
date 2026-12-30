@@ -12,7 +12,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
 
-from tests.support import run_cli, write_project
+from tests.support import run_cli_in_process, write_project
 
 from secureflow_gate.assessment.compare import compare_records
 from secureflow_gate.assessment.ledger import LedgerError, Store
@@ -291,7 +291,7 @@ class RenderTests(Case):
 
 class PlatformCliTests(Case):
     def cli(self, *args):
-        return run_cli(*args, cwd=self.dir)
+        return run_cli_in_process(*args, cwd=self.dir)
 
     def test_assess_history_verify_export_compare(self) -> None:
         first = self.cli("assess")

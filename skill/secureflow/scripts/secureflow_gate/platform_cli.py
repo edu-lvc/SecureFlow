@@ -27,7 +27,7 @@ def _workspace(args: argparse.Namespace) -> Workspace:
 
 def _say(text: str = "") -> None:
     """Print text that may hold characters the console cannot encode."""
-    encoding = sys.stdout.encoding or "utf-8"
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
     print(text.encode(encoding, "backslashreplace").decode(encoding))
 
 

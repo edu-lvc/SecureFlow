@@ -1229,13 +1229,14 @@ def _analyze_ipv6_security(config: FirewallConfig) -> ControlOutcome:
 
 
 def _reason_for_status(status: Status, topic: str, findings: List[Finding]) -> str:
+    subject = topic[:1].upper() + topic[1:]
     if status == Status.PASS:
-        return "%s passed all configured checks." % topic.capitalize()
+        return "%s: all configured checks passed." % subject
     if status == Status.FAIL:
-        return "%s failed %d check(s)." % (topic, sum(1 for f in findings if f.result == Status.FAIL))
+        return "%s: %d finding(s) failed." % (subject, sum(1 for f in findings if f.result == Status.FAIL))
     if status == Status.UNVERIFIED:
-        return "%s has unresolved checks that require manual review." % topic.capitalize()
-    return "%s is not applicable to this configuration." % topic.capitalize()
+        return "%s: unresolved checks need manual review." % subject
+    return "%s: not applicable to this configuration." % subject
 
 
 _ANALYZERS = [

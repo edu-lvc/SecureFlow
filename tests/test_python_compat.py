@@ -42,19 +42,30 @@ class PythonCompatibilityTests(unittest.TestCase):
             "typing",
             "unittest",
             "xml",
+            "hmac",
+            "html",
+            "posixpath",
+            "secrets",
+            "time",
+            "urllib",
         }
+        # Only the loopback console may use networking modules.
+        console_only = {"http", "webbrowser", "threading"}
         for path in SCRIPTS_DIR.rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"))
+            permitted = allowed | console_only if path.parent.name == "web" else allowed
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
                     for alias in node.names:
                         with self.subTest(path=str(path), module=alias.name):
-                            self.assertIn(alias.name.split(".")[0], allowed)
+                            self.assertIn(alias.name.split(".")[0], permitted)
+                            self.assertNotEqual("urllib.request", alias.name)
                 elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                     with self.subTest(path=str(path), module=node.module):
                         root = node.module.split(".")[0]
                         if root != "secureflow_gate":
-                            self.assertIn(root, allowed)
+                            self.assertIn(root, permitted)
+                            self.assertNotEqual("urllib.request", node.module)
 
     def test_launcher_has_no_shell_or_network_calls(self) -> None:
         launcher = (SCRIPTS_DIR / "secureflow-gate.py").read_text(encoding="utf-8")

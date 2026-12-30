@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "issues": {
+      "command": "npx",
+      "args": ["-y", "@northwind/issues-mcp"],
+      "env": {"ISSUES_TOKEN": "SYNTHETIC-demo-value-9876543210"}
+    },
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@northwind/files-mcp@latest", "/"]
+    }
+  }
+}

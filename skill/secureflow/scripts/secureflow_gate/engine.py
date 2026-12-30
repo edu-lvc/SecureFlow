@@ -116,9 +116,8 @@ def _run_regex_rules(files: Sequence[ScanFile], profile: Profile, warnings: List
                     continue
                 seen.add(key)
                 raw_line = file.line(line_number)
-                snippet = raw_line.strip()
-                if rule.control == "secrets-management":
-                    snippet = redact_snippet(snippet)
+                # Any rule can match a line that also holds a credential.
+                snippet = redact_snippet(raw_line.strip())
                 findings.append(
                     Finding(
                         rule_id=rule.id,

@@ -18,7 +18,7 @@ from ..report import canonical_json, finalize_report
 from .model import FirewallConfig
 
 
-_LIMITATIONS = [
+LIMITATIONS = [
     "Static XML analysis only. The auditor does not connect to a live firewall or execute remote commands.",
     "Only pfSense XML configuration exports are deeply implemented. Other vendors need vendor-specific parsers.",
     "Rule conflict detection is based on simple field matching. Address aliases, schedules and floating-rule precedence are not evaluated.",
@@ -104,7 +104,7 @@ def build_report(
         "proposed_changes": proposed_changes or [],
         "applied_changes": applied_changes or [],
         "verification": verification,
-        "limitations": list(_LIMITATIONS),
+        "limitations": list(LIMITATIONS),
         "integrity": {
             "algorithm": "sha256",
             "files": [{"path": config.abspath, "sha256": config.sha256, "size": config.size}],

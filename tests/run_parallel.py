@@ -31,7 +31,7 @@ def _run(module: str) -> tuple:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("-j", "--jobs", type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2)))
+    parser.add_argument("-j", "--jobs", type=int, default=max(1, min(8, (os.cpu_count() or 2) * 3 // 4)))
     parser.add_argument("modules", nargs="*")
     args = parser.parse_args()
     modules = args.modules or sorted(p.stem for p in (ROOT / "tests").glob("test_*.py"))

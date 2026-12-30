@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "allow": ["Bash(dotnet test *)", "WebFetch(domain:learn.microsoft.com)"],
+    "deny": ["Read(**/.env)", "Read(**/.env.*)"]
+  },
+  "enabledMcpjsonServers": ["issues"],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [{"type": "command", "command": "secureflow record-trace --trace ../activity/tool-calls.jsonl"}]
+      }
+    ]
+  }
+}

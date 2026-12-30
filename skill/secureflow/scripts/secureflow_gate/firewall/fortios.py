@@ -29,8 +29,7 @@ _SECRET_KEY = re.compile(
 class Setting:
     name: str
     values: List[str]
-    start: int
-    end: int
+    spans: List[Tuple[int, int]]  # every statement that sets this name
 
 
 @dataclass(eq=False)
@@ -129,10 +128,9 @@ def parse_blocks(text: str) -> Block:
             current = current.parent
         elif verb in ("set", "append") and rest:
             known = current.settings.get(rest[0])
-            if verb == "append" and known is not None:
-                current.settings[rest[0]] = Setting(rest[0], known.values + rest[1:], known.start, position)
-            else:
-                current.settings[rest[0]] = Setting(rest[0], rest[1:], start, position)
+            spans = (known.spans if known is not None else []) + [(start, position)]
+            values = (known.values if known is not None and verb == "append" else []) + rest[1:]
+            current.settings[rest[0]] = Setting(rest[0], values, spans)
         elif verb == "unset" and rest:
             current.settings.pop(rest[0], None)
         elif verb == "move" and len(rest) == 3 and rest[1] in ("before", "after"):
@@ -233,7 +231,10 @@ def parse_fortios(path: str) -> FortiConfig:
     config_path = Path(path)
     if not config_path.is_file():
         raise FirewallError("Configuration file not found: %s" % path)
-    data = config_path.read_bytes()
+    return fortios_config(path, config_path.read_bytes())
+
+
+def fortios_config(path: str, data: bytes) -> FortiConfig:
     text = data.decode("utf-8-sig", errors="replace")
     config = FortiConfig(path, text, data)
     if not config.root.children:

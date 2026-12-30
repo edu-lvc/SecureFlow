@@ -74,6 +74,7 @@ class FortigateAdapter:
             zone.name: tuple(zone.values("interface")) for zone in self.config.entries("system zone")
         }
         self._sdwan()
+        self.model.groups = self.zones
         self._settings()
         self._interfaces()
         self._objects()
@@ -323,13 +324,21 @@ class FortigateAdapter:
             port="" if everything else ",".join(names),
             versions=versions or frozenset({4}),
             explicit_ipv6=6 in versions,
-            description=node.get("name") or node.get("comments"),
+            description=node.get("comments") or node.get("name"),
             enabled=node.get("status", "enable") == "enable",
             log=node.get("logtraffic") in ("all", "utm"),
             conditions=tuple(conditions),
             forwards=tuple(forwards),
             skips_forwarded=not local and not self.central_nat and node.get("match-vip") != "enable",
         )
+
+    def _external(self, node: Block) -> Optional[FuzzySet]:
+        parsed = parse_address(node.get("extip"))
+        if parsed is not None and parsed.certain[0][1:] == (0, 0):
+            # 0.0.0.0 stands for the run-time address of the interface.
+            item = self.model.interface(node.get("extintf"))
+            return item.ip_set if item is not None and item.ip_set.certain else None
+        return parsed
 
     def _forwards(self) -> List[Forward]:
         result = []
@@ -351,7 +360,7 @@ class FortigateAdapter:
                     source=",".join(sources) or ANY,
                     source_set=source_set,
                     external=node.get("extip"),
-                    external_set=parse_address(node.get("extip")) or FuzzySet.unresolved("the external address of %s" % node.name),
+                    external_set=self._external(node) or FuzzySet.unresolved("the external address of %s" % node.name),
                     external_port=external_port,
                     external_ports=(parse_ports(external_port) or FuzzySet.unresolved(external_port, ALL_PORTS))
                     if ported

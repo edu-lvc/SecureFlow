@@ -8,7 +8,9 @@ from typing import Any, Callable, Dict, Tuple
 
 from . import fortigate, opnsense, pfsense
 from .ir import Firewall
+from .fortios import fortios_config
 from .model import FirewallError
+from .pf import xml_config
 
 _VENDORS: Dict[str, Tuple[str, Callable[[str], Any], Callable[[Any], Firewall]]] = {
     "pfsense": ("pfSense", pfsense.parse_pfsense, pfsense.build),
@@ -32,6 +34,12 @@ def detect_vendor(data: bytes) -> str:
     if head.startswith("#config-version=F") or re.search(r"(?m)^config (system|firewall|vdom|global)\b", head):
         return "fortigate"
     return ""
+
+
+def build_firewall(path: str, data: bytes, vendor: str) -> Firewall:
+    """Build the model from bytes, for a configuration that is not on disk."""
+    config = fortios_config(path, data) if vendor == "fortigate" else xml_config(path, data, vendor)
+    return _VENDORS[vendor][2](config)
 
 
 def load_firewall(path: str, vendor: str = "auto") -> Firewall:

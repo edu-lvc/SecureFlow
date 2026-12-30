@@ -388,6 +388,7 @@ def _analyze_rule_permissiveness(model: Firewall) -> ControlOutcome:
             ),
             "Move the specific rule before the general one, or remove it if it is not needed.",
             config.evidence(rule.node),
+            targets=[rule.node],
         )
 
     for rule in permissive_wan:

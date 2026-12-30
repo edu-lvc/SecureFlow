@@ -10,6 +10,8 @@ question has three answers: ``True``, ``False`` or ``None`` (cannot be known).
 
 from __future__ import annotations
 
+import bisect
+import functools
 import ipaddress
 import re
 from dataclasses import dataclass
@@ -22,6 +24,7 @@ Intervals = Tuple[Interval, ...]
 # interface whose address is assigned at run time (DHCP, PPPoE).
 DYNAMIC = 0
 _LIMITS = {DYNAMIC: 65535, 4: 2**32 - 1, 6: 2**128 - 1}
+_HIGHEST = 2**130
 ALL_ADDRESSES: Intervals = tuple((space, 0, high) for space, high in sorted(_LIMITS.items()))
 ALL_PORTS: Intervals = ((1, 0, 65535),)
 
@@ -37,12 +40,20 @@ def merge(items: Iterable[Interval]) -> Intervals:
 
 
 def intersection(left: Intervals, right: Intervals) -> Intervals:
-    return merge(
-        (space, max(low, other_low), min(high, other_high))
-        for space, low, high in left
-        for other_space, other_low, other_high in right
-        if space == other_space and max(low, other_low) <= min(high, other_high)
-    )
+    """Both sides must be sorted and merged, which every constructor here guarantees."""
+    result = []
+    i = j = 0
+    while i < len(left) and j < len(right):
+        (space, low, high), (other, other_low, other_high) = left[i], right[j]
+        if space == other:
+            start, end = max(low, other_low), min(high, other_high)
+            if start <= end:
+                result.append((space, start, end))
+        if (space, high) < (other, other_high):
+            i += 1
+        else:
+            j += 1
+    return tuple(result)
 
 
 def complement(items: Intervals, universe: Intervals) -> Intervals:
@@ -61,7 +72,12 @@ def complement(items: Intervals, universe: Intervals) -> Intervals:
 
 
 def is_subset(inner: Intervals, outer: Intervals) -> bool:
-    return intersection(inner, outer) == merge(inner)
+    for space, low, high in inner:
+        # The interval that starts last at or before ``low`` is the only one that can hold it.
+        index = bisect.bisect_right(outer, (space, low, _HIGHEST)) - 1
+        if index < 0 or outer[index][0] != space or outer[index][2] < high:
+            return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -106,7 +122,7 @@ class FuzzySet:
             tuple(dict.fromkeys(self.unknown + other.unknown)),
         )
 
-    @property
+    @functools.cached_property
     def is_everything(self) -> bool:
         return is_subset(tuple(i for i in self.universe if i[0] != DYNAMIC), self.certain)
 

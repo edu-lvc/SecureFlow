@@ -28,6 +28,8 @@ from .firewall.pfsense import analyze_pfsense, parse_pfsense
 from .firewall.reports import build_report as build_firewall_report
 from .firewall.reports import write_json as write_firewall_json
 from .firewall.reports import write_markdown as write_firewall_markdown
+from .firewall.remediation import build_edit_request
+from .firewall_cli import register_firewall_commands
 from .platform_cli import register as register_platform_commands
 
 
@@ -253,10 +255,16 @@ def _cmd_audit_firewall(args: argparse.Namespace) -> int:
 
 
 def _cmd_plan_firewall(args: argparse.Namespace) -> int:
-    if args.vendor != "pfsense":
-        raise GateError("Unsupported firewall vendor: %s" % args.vendor)
-    config, outcomes, changes = audit_and_plan(args.config)
-    proposed = [change.to_dict() for change in changes]
+    model = load_firewall(args.config, args.vendor)
+    if args.changes and model.vendor != "pfsense":
+        raise GateError("--changes only exists for pfSense. Use --edits, which works for every vendor.")
+    request, manual = build_edit_request(model)
+    if model.vendor == "pfsense":
+        config, outcomes, changes = audit_and_plan(args.config)
+        proposed = [change.to_dict() for change in changes]
+    else:
+        config, outcomes = model.config, analyze_firewall(model)
+        proposed = [{"action": item["op"], "description": " ".join(str(v) for k, v in item.items() if k != "op")} for item in request["operations"]]
     report = build_firewall_report(config, outcomes, operation="plan", proposed_changes=proposed)
     if args.report:
         write_firewall_json(report, args.report)
@@ -276,6 +284,14 @@ def _cmd_plan_firewall(args: argparse.Namespace) -> int:
             encoding="utf-8",
         )
         print("Proposed changes: %s" % Path(args.changes).resolve())
+    if args.edits:
+        if request["operations"]:
+            Path(args.edits).write_text(json.dumps(request, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print("Edit request: %s (preview it with edit-firewall)" % Path(args.edits).resolve())
+        else:
+            print("No finding has an automatic edit; no edit request was written.")
+        for note in manual:
+            print("Needs a decision: %s" % note)
     _print_firewall_summary(report)
     return exit_code_for(report, args.fail_on)
 
@@ -434,10 +450,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     plan_fw = subparsers.add_parser("plan-firewall", help="Audit and generate a remediation plan (read-only).")
     plan_fw.add_argument("--config", required=True, help="Path to the firewall configuration file.")
-    plan_fw.add_argument("--vendor", default="pfsense", choices=["pfsense"], help="Firewall vendor.")
+    plan_fw.add_argument("--vendor", default="auto", choices=("auto",) + VENDORS, help="Firewall vendor (default: detect it).")
+    plan_fw.add_argument("--edits", help="Write an edit request for edit-firewall to this path (every vendor).")
     plan_fw.add_argument("--report", help="Write the machine-readable JSON report to this path.")
     plan_fw.add_argument("--markdown", help="Write a human-readable Markdown report to this path.")
-    plan_fw.add_argument("--changes", help="Write proposed changes JSON to this path.")
+    plan_fw.add_argument("--changes", help="Write proposed changes JSON for apply-firewall to this path (pfSense only).")
     plan_fw.add_argument(
         "--fail-on",
         choices=("fail", "unverified", "never"),
@@ -463,6 +480,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     apply_fw.set_defaults(func=_cmd_apply_firewall)
 
+    register_firewall_commands(subparsers)
     register_platform_commands(subparsers)
     return parser
 

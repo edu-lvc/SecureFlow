@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .model import FirewallConfig, FirewallError
 from .pfsense import analyze_pfsense, parse_pfsense
 from .reports import build_report
+from .xmlsource import XmlSource
 
 
 class ChangeError(FirewallError):
@@ -169,14 +170,6 @@ def _find_element(root: ET.Element, xpath: str) -> Optional[ET.Element]:
         return None
 
 
-def _find_parent(root: ET.Element, element: ET.Element) -> Optional[ET.Element]:
-    for parent in root.iter():
-        for child in parent:
-            if child is element:
-                return parent
-    return None
-
-
 def apply_changes(
     input_path: str,
     changes: List[Change],
@@ -202,7 +195,13 @@ def apply_changes(
     if out_path.resolve() == config_path.resolve():
         raise ChangeError("Refusing to overwrite the input configuration: %s" % input_path)
     # Parse with the auditor's own checks before anything is written.
-    root = parse_pfsense(input_path).root
+    config = parse_pfsense(input_path)
+    root = config.root
+    try:
+        (config.data or b"").decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ChangeError("The configuration is not valid UTF-8, so it cannot be edited without losing data.") from exc
+    source = XmlSource(config.text, root)
 
     if backup_path:
         backup_target = Path(backup_path)
@@ -234,10 +233,10 @@ def apply_changes(
             continue
 
         if change.action == "set_text":
-            element.text = change.value
+            source.set_text(element, change.value)
         elif change.action == "disable":
             if element.find("disabled") is None:
-                ET.SubElement(element, "disabled")
+                source.set_child(element, "disabled", "")
         elif change.action == "append":
             parent = element
             if parent is None:
@@ -247,17 +246,16 @@ def apply_changes(
                 applied.append({**change.to_dict(), "status": "skipped", "reason": "Entity declarations are not accepted."})
                 continue
             try:
-                new_elem = ET.fromstring(change.value)
+                ET.fromstring(change.value)
             except ET.ParseError as exc:
                 applied.append({**change.to_dict(), "status": "skipped", "reason": "Invalid XML value: %s" % exc})
                 continue
-            parent.append(new_elem)
+            source.append_text(parent, change.value.strip())
         elif change.action == "remove":
-            parent = _find_parent(root, element)
-            if parent is None:
+            if element is root:
                 applied.append({**change.to_dict(), "status": "skipped", "reason": "Cannot determine parent."})
                 continue
-            parent.remove(element)
+            source.remove(element)
         else:
             applied.append({**change.to_dict(), "status": "skipped", "reason": "Unknown action."})
             continue
@@ -265,15 +263,11 @@ def apply_changes(
         applied.append({**change.to_dict(), "status": "applied"})
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(_pretty_xml(root), encoding="utf-8")
+    text = source.result()
+    ET.fromstring(text)  # never write a file that cannot be read back
+    bom = b"\xef\xbb\xbf" if (config.data or b"").startswith(b"\xef\xbb\xbf") else b""
+    out_path.write_bytes(bom + text.encode("utf-8"))
     return applied, str(out_path.resolve())
-
-
-def _pretty_xml(root: ET.Element) -> str:
-    # Minimal pretty printing without external dependencies.
-    ET.indent(root, space="  ")
-    declaration = '<?xml version="1.0" encoding="utf-8"?>'
-    return declaration + "\n" + ET.tostring(root, encoding="unicode") + "\n"
 
 
 def audit_and_plan(config_path: str) -> Tuple[FirewallConfig, List[Tuple[str, Any]], List[Change]]:

@@ -21,11 +21,13 @@ class PythonCompatibilityTests(unittest.TestCase):
         allowed = {
             "__future__",
             "argparse",
+            "bisect",
             "ast",
             "collections",
             "copy",
             "dataclasses",
             "datetime",
+            "difflib",
             "enum",
             "fnmatch",
             "functools",

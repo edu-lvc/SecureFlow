@@ -223,6 +223,7 @@ class Tunnel:
 class Firewall:
     config: Any
     interfaces: List[Interface] = field(default_factory=list)
+    groups: Dict[str, Tuple[str, ...]] = field(default_factory=dict)  # interface groups and zones
     aliases: Dict[str, Alias] = field(default_factory=dict)
     rules: List[Rule] = field(default_factory=list)  # in evaluation order, user rules only
     auto_rules: List[Rule] = field(default_factory=list)  # evaluated before the user rules

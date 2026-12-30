@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .ir import ANY, BLOCK, MATCH, PASS, Firewall, Forward, Interface, Rule
 from .model import FirewallError
-from .sets import DYNAMIC, FuzzySet, parse_address
+from .sets import DYNAMIC, FuzzySet, is_subset, parse_address
 
 Point = Tuple[int, int]
 # Public addresses used only as stand-ins for "some Internet host" while evaluating rules.
@@ -399,9 +399,9 @@ def _covers(first: Rule, rule: Rule) -> bool:
         and first.versions >= rule.versions
         and not first.forwards
         and not rule.forwards
+        and is_subset(rule.destination_set.possible, first.destination_set.certain)
+        and is_subset(rule.source_set.possible, first.source_set.certain)
         and all(any(own.covers(service) for own in first.services) for service in rule.services)
-        and first.source_set.covers(rule.source_set) is True
-        and first.destination_set.covers(rule.destination_set) is True
     )
 
 

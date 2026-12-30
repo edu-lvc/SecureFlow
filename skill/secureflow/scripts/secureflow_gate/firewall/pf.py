@@ -43,7 +43,10 @@ def parse_xml(path: str, root_tag: str, error: type = ConfigParseError) -> Firew
     config_path = Path(path)
     if not config_path.is_file():
         raise FirewallError("Configuration file not found: %s" % path)
-    data = config_path.read_bytes()
+    return xml_config(path, config_path.read_bytes(), root_tag, error)
+
+
+def xml_config(path: str, data: bytes, root_tag: str, error: type = ConfigParseError) -> FirewallConfig:
     text = data.decode("utf-8-sig", errors="replace")
     if re.search(r"<!DOCTYPE|<!ENTITY", text, re.IGNORECASE):
         raise error("DOCTYPE and entity declarations are not accepted in %s" % path)
@@ -105,6 +108,7 @@ class PfAdapter:
 
     def build(self) -> Firewall:
         self._interfaces()
+        self.model.groups = self.groups
         self.model.aliases = self.aliases()
         self._addresses = AliasResolver(self._kind("address"), self._literal_address, ALL_ADDRESSES)
         self._ports = AliasResolver(self._kind("port"), self._literal_port, ALL_PORTS)
@@ -235,7 +239,8 @@ class PfAdapter:
     def port_spec(element: Optional[ET.Element]) -> str:
         if element is None:
             return ""
-        return text_of(element.find("port")) or (ANY if element.find("any") is not None else "")
+        port = text_of(element.find("port"))
+        return "" if port.lower() == ANY else port
 
     def is_disabled(self, node: ET.Element) -> bool:
         # pfSense tests the presence of the element, not its text.
@@ -313,7 +318,7 @@ class PfAdapter:
                     source_set=self.address_set(source or ANY),
                     external=external,
                     external_set=self.address_set(external or ANY),
-                    external_port="" if external_port == ANY else external_port,
+                    external_port=external_port,
                     external_ports=self.port_set(external_port),
                     target=target,
                     target_set=self.address_set(target),

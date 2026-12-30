@@ -4,9 +4,9 @@
 
 | Field | Value |
 | --- | --- |
-| Assessment | SFA-20261230T025219Z-eee9bc7d |
-| Date | 2026-12-30T02:52:19+00:00 |
-| Evidence valid until | 2027-01-29T02:52:19+00:00 |
+| Assessment | SFA-20261230T035358Z-50764e48 |
+| Date | 2026-12-30T03:53:58+00:00 |
+| Evidence valid until | 2027-01-29T03:53:58+00:00 |
 | Owner | Demo security team |
 | Scope | Order API, perimeter firewall, SIEM manager and coding agent of a fictional company. All data is synthetic. |
 | Failed findings | 0 |
@@ -66,10 +66,10 @@ No findings.
 - Policy suppressions are explicit, reasoned, and time bounded, but they still hide an active finding from the gate status.
 - Claims are validated against current file lines. A claim never changes a gate status.
 - The optional dotnet build adapter compiles the project and may execute build targets. It is not a sandbox.
-- Static XML analysis only. The auditor does not connect to a live firewall or execute remote commands.
-- Only pfSense XML configuration exports are deeply implemented. Other vendors need vendor-specific parsers.
-- Rule conflict detection is based on simple field matching. Address aliases, schedules and floating-rule precedence are not evaluated.
-- Port aliases and ranges are resolved from the export; URL-table aliases are reported as UNVERIFIED.
+- Static analysis of a configuration file. The auditor does not connect to a live firewall or execute remote commands.
+- pfSense, OPNsense and FortiGate (one VDOM) configurations are supported. Settings outside the documented checks are not read.
+- Rules are followed in the documented evaluation order. Schedules, users, remote lists, geography objects and dynamic names cannot be evaluated and leave the affected answer open.
+- Routing is inferred from interface networks. Static routes, policy routing, outbound NAT and 1:1 NAT are not evaluated.
 - VPN cryptographic details are not parsed beyond phase-1 mode and OpenVPN topology.
 - IPv6 firewall posture is inferred from interface and rule presence, not proven.
 - Report hashes are tamper-evident but not cryptographically signed.
@@ -90,6 +90,6 @@ No findings.
 
 ## Integrity
 
-- Result SHA-256: `ea94d00fff29cff130a2a59d789dc785254ad15b007c6ee8ef1ed5e8f5eafabf`
+- Result SHA-256: `7cd7f3c619819747e8b47e4beb9be6f68e295e6d35254f5e6f35e7b1e4564ebb`
 - Hashed inputs: 20
-- Check this record with `secureflow verify --id SFA-20261230T025219Z-eee9bc7d`.
+- Check this record with `secureflow verify --id SFA-20261230T035358Z-50764e48`.

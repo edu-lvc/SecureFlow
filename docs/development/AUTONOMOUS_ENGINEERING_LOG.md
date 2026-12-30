@@ -60,9 +60,26 @@ Each defect below was reproduced with a failing test before the correction.
 - The wheel was built from the committed tree, installed in a clean environment and run.
 - The CI workflow was extended but not run on hosted runners.
 
+## 8. Firewall model and safe editing
+
+- The owner asked for agents to edit firewall files, with OPNsense and other vendors.
+- pfSense, OPNsense and FortiGate now share one model. It follows rule order and answers `unknown`
+  when the file is not enough.
+- Agents send typed operations. A preview shows the difference and effect; writing needs its hash.
+- Generated OPNsense elements were compared with the official model definitions.
+
+| Defect found while testing | Effect |
+| --- | --- |
+| Only the interface named `wan` counted as exposed | A second WAN passed |
+| DMZ isolation ignored rule order | A block after a broad allow passed |
+| `apply-firewall` rewrote the complete file | Changes could not be reviewed |
+| Undoing a change in one request, without rule identifiers | The program did not end |
+| Identical rules were renumbered during a request | A later operation failed or could reach the wrong copy |
+| Deleting an OPNsense port forward left its rule | Now reported in the preview |
+
 ## Limitations of this session
 
-- No live Wazuh, pfSense or agent was available, so these integrations are not verified live.
+- No live Wazuh, firewall or agent was available, so these integrations are not verified live.
 - Tests ran on Windows only.
 - No independent person reviewed the changes.
 

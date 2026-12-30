@@ -369,10 +369,10 @@
                 "text": "WebGUI uses cleartext HTTP"
               },
               "fullDescription": {
-                "text": "The pfSense WebGUI is configured to use HTTP, exposing credentials and session tokens to interception."
+                "text": "The administration interface is configured to use HTTP, exposing credentials and session tokens to interception."
               },
               "help": {
-                "text": "Change system/webgui/protocol to 'https' and restrict administrative access to a trusted interface."
+                "text": "Use HTTPS for administration and restrict access to a trusted interface."
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -435,7 +435,7 @@
                 "text": "Logs are kept locally. Centralized logging is recommended for tamper resistance and incident response."
               },
               "help": {
-                "text": "Configure a remote syslog server under <syslog><remoteserver>."
+                "text": "Configure a remote syslog server."
               },
               "defaultConfiguration": {
                 "level": "warning"
@@ -453,7 +453,7 @@
                 "text": "NTP configuration not found"
               },
               "fullDescription": {
-                "text": "No time synchronization configuration was found (<ntp> or <system><timeservers>). Verify that the firewall synchronizes time."
+                "text": "No time synchronization configuration was found. Verify that the firewall synchronizes time."
               },
               "help": {
                 "text": "Add NTP configuration."
@@ -520,27 +520,6 @@
               },
               "help": {
                 "text": "Limit the rule to the ports of the published service and restrict the source where possible."
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "security"
-                ],
-                "security-severity": "8.0"
-              }
-            },
-            {
-              "id": "FW-SEG-002",
-              "shortDescription": {
-                "text": "No block rule from DMZ to LAN"
-              },
-              "fullDescription": {
-                "text": "DMZ interface(s) opt1 exist but no explicit block rule to LAN was found."
-              },
-              "help": {
-                "text": "Add a block rule preventing DMZ hosts from initiating connections to the LAN network."
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -867,7 +846,7 @@
         }
       },
       "automationDetails": {
-        "id": "secureflow/SFA-20261230T025218Z-1adb5df9"
+        "id": "secureflow/SFA-20261230T035356Z-ae383276"
       },
       "results": [
         {
@@ -1182,7 +1161,7 @@
           "ruleId": "FW-LOG-004",
           "level": "note",
           "message": {
-            "text": "Needs review: No time synchronization configuration was found (<ntp> or <system><timeservers>). Verify that the firewall synchronizes time."
+            "text": "Needs review: No time synchronization configuration was found. Verify that the firewall synchronizes time."
           },
           "locations": [
             {
@@ -1210,7 +1189,7 @@
           "ruleId": "FW-ADMIN-001",
           "level": "error",
           "message": {
-            "text": "The pfSense WebGUI is configured to use HTTP, exposing credentials and session tokens to interception."
+            "text": "The administration interface is configured to use HTTP, exposing credentials and session tokens to interception."
           },
           "locations": [
             {
@@ -1288,34 +1267,6 @@
             "target": "edge-firewall",
             "control": "admin-exposure",
             "status": "FAIL"
-          }
-        },
-        {
-          "ruleId": "FW-SEG-002",
-          "level": "note",
-          "message": {
-            "text": "Needs review: DMZ interface(s) opt1 exist but no explicit block rule to LAN was found."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "infrastructure/pfsense.xml"
-                },
-                "region": {
-                  "startLine": 19,
-                  "startColumn": 1
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "primaryLocationLineHash": "d9ffda1d7fe58bf5:1"
-          },
-          "properties": {
-            "target": "edge-firewall",
-            "control": "segmentation",
-            "status": "UNVERIFIED"
           }
         },
         {
@@ -2066,7 +2017,7 @@
             }
           ],
           "partialFingerprints": {
-            "primaryLocationLineHash": "3b99e5a3069bc792:1"
+            "primaryLocationLineHash": "1eb9180ae44832e9:1"
           },
           "properties": {
             "target": "injection-test",
@@ -2094,7 +2045,7 @@
             }
           ],
           "partialFingerprints": {
-            "primaryLocationLineHash": "28c6722ac69f9890:1"
+            "primaryLocationLineHash": "8ec5feba41261db7:1"
           },
           "properties": {
             "target": "injection-test",

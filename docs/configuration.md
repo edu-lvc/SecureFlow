@@ -46,7 +46,7 @@ Every target has `id` (lowercase letters, digits, `-`, `_`), `kind`, `path` and 
 | Kind | `path` | Additional keys |
 | --- | --- | --- |
 | `application` | Directory | `profile`: rule profile, default `csharp-aspnetcore` |
-| `pfsense` | Configuration export | |
+| `pfsense`, `opnsense`, `fortigate` | Firewall configuration file | |
 | `wazuh` | `ossec.conf` | |
 | `agent` | Project directory | |
 | `agent-trace` | Tool-call log | `policy`: agent policy (required) |

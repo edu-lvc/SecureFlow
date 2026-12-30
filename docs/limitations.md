@@ -7,7 +7,7 @@ interpret a result.
 ## Verification status of integrations
 
 Tested with files and simulations only: Wazuh configuration, events and rules; the Claude Code hook;
-injection probes, whose demo agent is a script; corrected pfSense files. None of these has been
+injection probes, whose demo agent is a script; edited pfSense, OPNsense and FortiGate files. None of these has been
 verified against a live system.
 
 ## Assessment and evidence
@@ -43,9 +43,9 @@ verified against a live system.
   It does not verify cryptography, session management beyond selected cookie/JWT flags, CSRF,
   SSRF, deserialization, file upload, rate limiting, transport security, business logic, or
   cloud configuration.
-- **C# and ASP.NET Core only; firewall support is pfSense only.** `csharp-aspnetcore` is the
-  only deeply validated application-security profile. The firewall module implements a pfSense
-  XML parser and analyzer. OPNsense, FortiGate, PAN-OS, and Cisco ASA are not implemented.
+- **C# and ASP.NET Core only.** `csharp-aspnetcore` is the only deeply validated
+  application-security profile. Firewall support covers pfSense, OPNsense and FortiGate. PAN-OS,
+  Cisco ASA, MikroTik and others are not implemented.
 - **Static analysis by default.** The gate reads files. It does not run the application, exercise
   endpoints, inspect a database, test runtime policy behavior, or connect to live firewalls. A
   static `PASS` can miss vulnerabilities that only appear at runtime.
@@ -125,13 +125,16 @@ Known gaps include:
 
 ## Firewall limits
 
-- Only pfSense XML configuration exports are supported. Other vendors are not implemented.
-- The analyzer uses the exported XML only; it does not connect to the device or validate that the
-  running configuration matches the export.
-- Rule conflict detection is heuristic. Overlapping rules, floating-rule precedence, schedules, and
-  interface groups may produce false negatives or false positives.
-- `plan-firewall` and `apply-firewall` operate on the XML file. They do not push changes to a
-  device. `apply-firewall` requires `--confirm` and writes a new file plus a backup.
+- The OPNsense and FortiGate adapters are tested with synthetic files only. No edited file of any
+  vendor has been imported into a device.
+- The analyzer uses the file only. It does not connect to the device or check that the running
+  configuration matches.
+- Rule order, aliases, interface groups and floating rules are evaluated. Schedules, users, remote
+  lists, country objects, static routes, outbound NAT and 1:1 NAT are not.
+- A rule hidden by several earlier rules together, but by none of them alone, is not reported.
+- The edit checks compare selected flows, not every possible packet. Use `expect` for the flows that
+  matter to you.
+- `--confirm` proves which result was approved, not who approved it.
 - NAT and port-forward analysis looks for common risky patterns; it cannot prove that a forwarded
   service is exploitable.
 

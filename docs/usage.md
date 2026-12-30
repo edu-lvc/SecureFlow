@@ -273,45 +273,32 @@ For a stricter pipeline, run `verify-report` as a separate step and store the re
 artifact. The report hashes let reviewers confirm that the evidence was not changed after the
 scan.
 
-## Firewall audit
+## Firewall
 
-SecureFlow can audit firewall configuration exports. Only **pfSense** is implemented in this
-release. The audit is read-only unless you explicitly use `apply-firewall`.
-
-### Audit
+pfSense, OPNsense and FortiGate files are detected automatically. The [firewall guide](firewall.md)
+describes the edit request, the checks and the limits.
 
 ```bash
-python skill/secureflow/scripts/secureflow-gate.py audit-firewall \
-  --config firewall-config.xml \
-  --vendor pfsense \
-  --report firewall-report.json \
-  --markdown firewall-report.md
+secureflow audit-firewall --config config.xml --report firewall.json --markdown firewall.md
+secureflow show-firewall --config config.xml
+secureflow test-firewall --config config.xml --from internet --to firewall --port 443
+secureflow plan-firewall --config config.xml --edits edit.json
+secureflow edit-firewall --config config.xml --edits edit.json
+secureflow edit-firewall --config config.xml --edits edit.json --output config-new.xml --confirm <hash>
 ```
 
-### Plan
+Only `edit-firewall` with `--confirm` writes a configuration, always to a new file.
+
+### Earlier pfSense plan format
 
 ```bash
-python skill/secureflow/scripts/secureflow-gate.py plan-firewall \
-  --config firewall-config.xml \
-  --vendor pfsense \
-  --changes firewall-changes.json \
-  --report firewall-plan.json
+secureflow plan-firewall --config config.xml --changes changes.json
+secureflow apply-firewall --config config.xml --plan changes.json --output config-new.xml \
+  --backup config.xml.bak --confirm
 ```
 
-### Apply
-
-```bash
-python skill/secureflow/scripts/secureflow-gate.py apply-firewall \
-  --config firewall-config.xml \
-  --output firewall-config-hardened.xml \
-  --vendor pfsense \
-  --plan firewall-changes.json \
-  --backup firewall-config.xml.bak \
-  --confirm
-```
-
-`apply-firewall` always requires `--confirm`. It writes a new configuration file, backs up the
-original, and re-audits the result.
+`apply-firewall` writes a new file, backs up the original and audits the result again. It does not have
+the checks of `edit-firewall`.
 
 ## Detection Engineering
 

@@ -1,0 +1,173 @@
+# Firewall configurations
+
+SecureFlow reads a firewall configuration file, audits it, answers questions about it and edits it.
+It works on files only. It never connects to a firewall, and importing a result is your decision.
+
+## Supported products
+
+| Product | File | Audit | Edit |
+| --- | --- | --- | --- |
+| pfSense | `config.xml` from **Diagnostics > Backup & Restore** | Yes | Yes |
+| OPNsense | `config.xml` from **System > Configuration > Backups** | Rules of both the current and the older rule list | Yes, in the list that holds your rules |
+| FortiGate | FortiOS `.conf` backup with policies in one VDOM | IPv4 and IPv6 policies | IPv4 policies |
+
+The product is detected from the file. `--vendor` overrides the detection. The file contains
+secrets, also when SecureFlow does not show them: store it accordingly.
+
+Adapters are tested with synthetic files. Generated OPNsense elements were also compared with the
+field definitions of the OPNsense project, and the FortiOS parser was tried with sample files of the
+Batfish project. **No edited file has been imported into a device.** Try it in a lab first.
+
+## Ask before you change
+
+```bash
+secureflow show-firewall --config config.xml --out inventory.json
+secureflow test-firewall --config config.xml --from internet --to firewall --port 443
+secureflow test-firewall --config config.xml --from opt1 --to lan --port 445 --expect block
+```
+
+`show-firewall` prints interfaces, aliases, rules in evaluation order, port forwards and the
+identifiers that an edit needs. `test-firewall` follows the rules the way the product does:
+
+- **pfSense, OPNsense:** port forwards, then automatic rules, floating rules, interface groups and
+  single interfaces. Without *quick*, the last matching floating rule decides.
+- **FortiGate:** published addresses (VIP), then policies from top to bottom. Access to the unit
+  itself follows `allowaccess`, local-in policies and trusted hosts.
+
+The answer is `pass`, `block` or `unknown`. It is `unknown` when it depends on something the file does
+not contain, such as a remote block list, a schedule or a country object. No traffic is sent.
+
+## Edit with an agent
+
+An agent does not write XML. It writes a request with typed operations, and SecureFlow makes the
+smallest possible change to the original text. Comments, order, indentation and unknown settings stay
+as they are.
+
+```json
+{
+  "schema_version": "secureflow.firewall.edit/v1",
+  "config_sha256": "<config_sha256 from show-firewall>",
+  "reason": "The DMZ must not reach the LAN",
+  "operations": [
+    {
+      "op": "add_rule",
+      "rule": {
+        "action": "block", "interface": "opt1", "source": "opt1", "destination": "lan",
+        "protocol": "any", "log": true, "description": "Isolate DMZ"
+      },
+      "position": {"before": "1700000002"}
+    }
+  ],
+  "expect": [
+    {"from": "opt1", "to": "lan", "protocol": "tcp", "port": 445, "expect": "block"},
+    {"from": "opt1", "to": "internet", "protocol": "tcp", "port": 443, "expect": "pass"}
+  ]
+}
+```
+
+1. **Preview.** Nothing is written. The output shows the difference, the traffic that changes, the
+   findings that appear or disappear, and a result hash.
+
+   ```bash
+   secureflow edit-firewall --config config.xml --edits edit.json
+   ```
+
+2. **Review.** A person reads the preview.
+3. **Write.** The hash ties the approval to exactly the reviewed result.
+
+   ```bash
+   secureflow edit-firewall --config config.xml --edits edit.json --output config-new.xml \
+     --confirm <hash> --report change-record.json
+   ```
+
+The change record stores the request, the difference, the effect and both hashes. For FortiGate,
+`--commands changes.txt` also writes the equivalent CLI commands, so that you do not have to restore a
+complete backup.
+
+SecureFlow cannot know who types the hash. If an agent may run commands without approval, it can also
+confirm its own edit. Require approval for `edit-firewall --confirm` in the agent's settings.
+
+### What is refused
+
+| Code | Reason | Accept with |
+| --- | --- | --- |
+| `new-findings` | The result has a new failure, a more severe one, or lost network isolation | `--allow new-findings` |
+| `lockout` | No internal network could reach the administration any more | `--allow lockout` |
+| `no-effect` | An earlier rule already decides the traffic of the new rule the other way | `--allow no-effect` |
+| `expectation` | A flow listed in `expect` gives another answer, or `unknown` | Not possible |
+
+A request is also rejected if it was made for a different file, names something that does not exist,
+has an unknown field, or would delete an object that is in use. The input file and existing output
+files are never overwritten.
+
+### Operations
+
+| Operation | Fields |
+| --- | --- |
+| `add_rule` | `rule`, optional `position` |
+| `update_rule` | `id`, `set` with the fields to change |
+| `enable_rule`, `disable_rule`, `delete_rule` | `id` |
+| `move_rule` | `id`, `position` |
+| `add_alias` | `name`, `type` (`host`, `network`, `port`), `values`, optional `description` |
+| `update_alias` | `name`, `values` (complete list) or `description` |
+| `delete_alias` | `name` |
+| `add_forward` | `forward` |
+| `update_forward` | `id`, `set` |
+| `enable_forward`, `disable_forward`, `delete_forward` | `id` |
+| `set` | `setting`, `value`; `interface` for `interface.management` |
+
+`position` is `"first"`, `"last"` (default), `{"before": "<id>"}` or `{"after": "<id>"}`. On pfSense
+and OPNsense, first and last refer to the rules of the same interface.
+
+**Rule fields.** `action` (`pass`, `block`, `reject`), `interface`, `source`, `destination`,
+`protocol` (`any`, `tcp`, `udp`, `tcp/udp`, `icmp`, `esp`, `ah`, `gre`, `sctp`, `igmp`), `port`,
+`ip_version` (`ipv4`, `ipv6`, `both`), `direction`, `log`, `enabled`, `description`. FortiGate also
+needs `to_interface`. Several interfaces, separated by commas, make a floating rule on pfSense and
+OPNsense.
+
+**Addresses.** `any`, an interface name (its network), `<interface>ip` (its address), `firewall`, an
+alias, an address or a network. `!` in front negates it. On FortiGate, SecureFlow uses a matching
+address or service object and creates one if there is none.
+
+**Port forward fields.** `interface`, `protocol`, `source`, `external_port`, `target`; optional
+`external`, `local_port`, `description`, `enabled`, `filter_rule` (default `true`: also create the
+rule that accepts the traffic). FortiGate also needs `to_interface`. pfSense links the two, so a change
+or deletion applies to both. OPNsense does not: the preview names the rule that is left, and you decide.
+
+**Settings.** `webgui.protocol`, `webgui.port`, `ssh.enabled`, `ssh.port`, `ntp.servers`,
+`syslog.servers`, and for FortiGate `interface.management`.
+
+### Identifiers
+
+| Product | Rule id |
+| --- | --- |
+| pfSense | `tracker` |
+| OPNsense | `uuid`; a content hash for older rules without one |
+| FortiGate | Policy number |
+
+An id that starts with `rule-` or `nat-` is derived from the content and changes with it. Inside one
+request the old id keeps working. New identifiers are derived from the file and the request, so the
+same request always gives the same result.
+
+## From findings to an edit
+
+```bash
+secureflow audit-firewall --config config.xml --markdown audit.md
+secureflow plan-firewall --config config.xml --edits edit.json
+```
+
+The proposed request disables exposed rules and port forwards, and does not delete them. Findings
+that need a decision, such as the address of your log collector, are listed instead of guessed.
+
+`plan-firewall --changes` and `apply-firewall` remain for pfSense. New work should use
+`edit-firewall`, which has the checks above.
+
+## Limits
+
+- Static routes, policy routing, outbound NAT and 1:1 NAT are not evaluated.
+- Schedules, users, remote lists, dynamic names and country objects give `unknown`.
+- FortiGate: one VDOM per file. Files with `move` statements can be audited but their policies cannot
+  be reordered. IPv6 policies cannot be edited.
+- pfSense separators are cosmetic and may shift when rules are added.
+- A rule that several earlier rules hide together, but none of them alone, is not reported.
+- The file can differ from the running configuration.

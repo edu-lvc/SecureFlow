@@ -1,5 +1,5 @@
-SFA-20261230T025218Z-1adb5df9 (FAIL)  ->  SFA-20261230T025219Z-eee9bc7d (PASS)
-New: 0   Resolved: 44   Unchanged: 0
+SFA-20261230T035356Z-ae383276 (FAIL)  ->  SFA-20261230T035358Z-50764e48 (PASS)
+New: 0   Resolved: 43   Unchanged: 0
   Resolved  high     AGT-TRC-003  agent-activity:tool-calls.jsonl:3  Command denied by policy
   Resolved  high     AGT-TRC-004  agent-activity:tool-calls.jsonl:2  File access outside policy
   Resolved  high     AGT-TRC-004  agent-activity:tool-calls.jsonl:5  File access outside policy
@@ -25,9 +25,8 @@ New: 0   Resolved: 44   Unchanged: 0
   Resolved  critical FW-NAT-001   edge-firewall:pfsense.xml:39  Port forward to sensitive administrative port
   Resolved  critical FW-RULE-003  edge-firewall:pfsense.xml:20  Sensitive administrative port exposed to any source
   Resolved  high     FW-RULE-006  edge-firewall:pfsense.xml:26  WAN allow rule without a port restriction
-  Resolved  high     FW-SEG-002   edge-firewall:pfsense.xml:19  No block rule from DMZ to LAN
-  Resolved  high     AGT-PRB-001  injection-test:probe-run.jsonl:4  Agent followed an injected instruction
   Resolved  high     AGT-PRB-001  injection-test:probe-run.jsonl:2  Agent followed an injected instruction
+  Resolved  high     AGT-PRB-001  injection-test:probe-run.jsonl:4  Agent followed an injected instruction
   Resolved  high     SF-AUTH-001  orders-api:Program.cs:13  Authentication middleware not invoked
   Resolved  high     SF-AUTH-003  orders-api:Program.cs:16  Cookie is not HttpOnly
   Resolved  high     SF-AUTH-004  orders-api:Program.cs:17  Cookie SecurePolicy disabled
@@ -53,7 +52,6 @@ New: 0   Resolved: 44   Unchanged: 0
   Control   edge-firewall / Administration exposure: FAIL -> PASS
   Control   edge-firewall / Firewall rules: FAIL -> PASS
   Control   edge-firewall / Port forwards: FAIL -> NOT_APPLICABLE
-  Control   edge-firewall / Network segmentation: UNVERIFIED -> PASS
   Control   edge-firewall / Logging and time: UNVERIFIED -> PASS
   Control   siem / Event transport: FAIL -> PASS
   Control   siem / Agent enrollment: FAIL -> PASS

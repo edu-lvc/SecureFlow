@@ -19,7 +19,7 @@ The reasons for the main choices are in [design decisions](decisions/README.md).
 flowchart LR
   subgraph Inputs
     A[ASP.NET Core source]
-    F[pfSense export]
+    F[Firewall configuration]
     W[Wazuh ossec.conf]
     G[Agent settings and instructions]
     T[Tool-call log]
@@ -94,7 +94,8 @@ A standard-library package under `skill/secureflow/scripts/secureflow_gate/`.
 | `rulepacks/csharp-aspnetcore.json` | C#/ASP.NET Core rules, analyzers, control definitions, security logging. |
 | `csharp.py` | Comment/string masking and a small ASP.NET Core endpoint/auth parser. |
 | `analyzers.py` | Control checks for validation, authentication, authorization, secrets, injection, logging. |
-| `firewall/` | pfSense XML parser, analyzer, report builder, and plan/apply helpers. |
+| `firewall/` | Vendor adapters, neutral model, analyzer, packet evaluator and safe editor. See below. |
+| `firewall_cli.py` | Commands to read, question and edit firewall files. |
 | `detections/` | MITRE mapping, telemetry sources, Sigma generation, coverage ledger. |
 | `data/` | Curated MITRE mapping, telemetry sources, and incident response templates. |
 | `policy.py` | Time-bounded suppressions with audit metadata. |
@@ -256,6 +257,30 @@ excluded from the report hash, so two scans of unchanged content have the same h
   a sandbox; enable it only when compilation is acceptable.
 - Reports and Markdown output are excluded from the scan when placed inside the root.
 
+## Firewall module
+
+```mermaid
+flowchart LR
+  P[pfSense XML] --> A1[pf adapter]
+  O[OPNsense XML] --> A1
+  G[FortiOS text] --> A2[FortiGate adapter]
+  A1 & A2 --> M[Neutral model]
+  M --> AN[Analyzer]
+  M --> SIM[Packet evaluator]
+  REQ[Edit request] --> ED[Editor] --> NEW[New text] --> M2[Neutral model]
+  AN & SIM --> CHK[Edit checks]
+  M2 --> CHK --> PRE[Preview and hash]
+```
+
+- `sets.py` keeps two bounds for every address or port set: what is certainly and what is possibly in
+  it. This is how an unreadable alias becomes `unknown` and not a pass.
+- `simulate.py` follows the evaluation order of each product. Rules that only possibly match are
+  followed both ways; the answer is certain only if all paths agree.
+- `xmlsource.py` maps every element to its position in the text and refuses to edit if that map
+  differs from the XML parser. Edits are small replacements, so a difference is reviewable.
+- `edit_values.py` validates the request, `edit_pf.py` and `edit_fortigate.py` write it, and `edit.py`
+  compares before and after.
+
 ## Extensibility
 
 To add a language:
@@ -269,11 +294,13 @@ To add a language:
 
 To add a firewall vendor:
 
-1. Implement a parser for the vendor's configuration export in `firewall/`.
-2. Implement analyzer functions that return `ControlOutcome` using the same status model.
-3. Register the vendor in `cli.py` and add tests with secure and vulnerable fixtures.
-4. Do not claim support for a vendor until the parser and analyzer are tested against real
-   configuration exports.
+1. Write an adapter that builds the neutral model (`firewall/ir.py`) from the file. Set what cannot be
+   read to unknown; never leave it out.
+2. Register it in `firewall/registry.py` and in the workspace kinds. The analyzer, the evaluator and
+   the edit checks then work without changes.
+3. For editing, write a class with the methods of `PfEditor` and select it in `firewall/edit.py`.
+4. Add tests with synthetic fixtures, and state in the documentation what was not checked on a real
+   device.
 
 To add detection coverage:
 

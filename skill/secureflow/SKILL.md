@@ -110,12 +110,11 @@ python skill/secureflow/scripts/secureflow-gate.py scan \
   --markdown secureflow-report.md
 ```
 
-For firewall configuration exports:
+For firewall configurations (pfSense, OPNsense, FortiGate):
 
 ```bash
 python skill/secureflow/scripts/secureflow-gate.py audit-firewall \
   --config firewall-config.xml \
-  --vendor pfsense \
   --report firewall-report.json \
   --markdown firewall-report.md
 ```
@@ -162,8 +161,8 @@ required check passed.
 - Produce the machine-readable report from the gate and a human summary.
 - Generate Sigma rules with `scan --sigma-out <dir>` when the findings have MITRE mappings and
   telemetry sources.
-- For firewall work, produce an audit report or a remediation plan (`plan-firewall`) and apply
-  changes only with explicit approval (`apply-firewall --confirm`).
+- For firewall work, read `references/firewall.md` first. Never edit a firewall file by hand: write an
+  edit request, show the user the preview of `edit-firewall`, and confirm only after approval.
 - For incidents, use `init-incident` to create response templates.
 - For every claim, include the control, status, evidence path, line, and snippet hash.
 - State limitations and residual risk explicitly.
@@ -229,7 +228,7 @@ Load only what the task needs:
 - `references/checklists.md` — review checklists for the six baseline controls.
 - `references/gate.md` — gate architecture, rules, policy, claims, and report schema.
 - `references/assessment.md` — workspaces, evidence verification, and agent and Wazuh audits.
-- `references/firewall.md` — firewall assessment with pfSense.
+- `references/firewall.md` — auditing, questioning and safely editing firewall configurations.
 - `references/detection-engineering.md` — MITRE mapping, Sigma generation, and coverage ledger.
 - `references/incident-response.md` — incident response templates and workflow.
 - `references/agent-compatibility.md` — supported agents and installation differences.

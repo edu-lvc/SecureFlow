@@ -54,3 +54,17 @@ reviewable files.
 **Decision.** Plans set the `disabled` element and refer to the hash of the audited file.
 **Consequence.** Changes can be reverted in the pfSense interface, and a plan cannot be applied to
 another configuration.
+
+## 9. Agents describe firewall changes, they do not write the file
+
+**Context.** A well-formed file can still open a network or lock out the administrator, and a diff of a
+reformatted XML file cannot be reviewed.
+**Decision.** Requests consist of typed operations. The editor replaces small parts of the original
+text, audits the result and compares traffic before and after. Writing needs the hash of the result.
+**Consequence.** Unsupported settings cannot be edited. The hash proves what was approved, not by whom.
+
+## 10. One neutral firewall model with an explicit unknown
+
+**Context.** Checks written for pfSense XML could not be reused, and unreadable objects were ignored.
+**Decision.** Adapters build one model. Address and port sets have a certain and a possible part.
+**Consequence.** A new vendor needs an adapter, not new checks. Some answers are `unknown`.

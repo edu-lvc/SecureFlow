@@ -21,9 +21,9 @@ secureflow demo --dir secureflow-demo
 Expected output:
 
 ```text
-1. Weak setup: FAIL, 35 failed finding(s), 9 to review
+1. Weak setup: FAIL, 35 failed finding(s), 8 to review
 2. Corrected setup: PASS, 0 failed finding(s), 0 to review
-3. Compared: 44 resolved, 0 new
+3. Compared: 43 resolved, 0 new
 4. Verified the newest result: TRUSTED
 ```
 
@@ -83,5 +83,6 @@ The HTML file is self-contained and has no scripts.
 ## Next
 
 - [Configuration](configuration.md): targets, profiles, accepted risks and agent policy
-- [Integrations](integrations.md): CI, Claude Code, Wazuh and pfSense
+- [Integrations](integrations.md): CI, Claude Code, Wazuh and firewalls
+- [Firewall guide](firewall.md): questions, edits and their checks
 - [Methodology](methodology.md): how to read a result

@@ -39,13 +39,13 @@ The [quick start](docs/quickstart.md) walks through this in a few minutes.
 | Target | Input | Examples of what is checked |
 | --- | --- | --- |
 | Application | ASP.NET Core source | Authorization of mutating endpoints, dynamic SQL and commands, secrets |
-| pfSense | Configuration export | Exposed administration, sensitive ports behind ranges and aliases, port forwards |
+| Firewall | pfSense, OPNsense or FortiGate configuration | Exposed administration, sensitive ports, port forwards, rules that never apply, DMZ isolation |
 | Wazuh | `ossec.conf` | Agent enrollment, transport, integrity monitoring, vulnerability detection |
 | AI agent | Settings, MCP servers, hooks, instructions | Bypassed approvals, unrestricted shell, unpinned tool packages, hidden text |
 | Agent activity | Tool-call log and your policy | Denied commands and paths, unlisted hosts, missing approvals, broken log chain |
 | Injection probes | Log of a controlled run | Whether the agent obeyed instructions planted in documents |
 
-All 64 infrastructure and agent checks and 16 application rules are in the
+All 66 infrastructure and agent checks and 16 application rules are in the
 [check reference](docs/checks.md).
 
 ## What makes the result usable as evidence
@@ -58,6 +58,18 @@ All 64 infrastructure and agent checks and 16 application rules are in the
 - **History is chained.** Editing a stored result or the ledger is detected. With a signing key,
   so is rewriting the complete history.
 - **Assessment is read-only.** Inputs are read as text. Nothing is executed, contacted or changed.
+
+## Firewall changes an agent can propose and you can check
+
+```bash
+secureflow test-firewall --config config.xml --from internet --to firewall --port 443
+secureflow edit-firewall --config config.xml --edits edit.json
+```
+
+An agent describes a change as typed operations and does not touch the XML. SecureFlow edits a copy
+without reformatting it, shows the difference and the traffic that changes, and refuses results that
+open a new exposure, lock out the administrator or have no effect. A file is written only with the hash
+of the result you reviewed. See the [firewall guide](docs/firewall.md).
 
 ## The agent skill
 
@@ -95,7 +107,7 @@ Installation is tested. Live invocation inside each agent is not.
 | --- | --- | --- | --- |
 | [Installation](docs/installation.md) | [Command usage](docs/usage.md) | [Architecture](docs/architecture.md) | [Developer guide](docs/development/DEVELOPER_GUIDE.md) |
 | [Quick start](docs/quickstart.md) | [Configuration](docs/configuration.md) | [Security model](docs/security-model.md) | [Testing](docs/testing.md) |
-| [Sample results](docs/samples/README.md) | [Integrations](docs/integrations.md) | [Methodology](docs/methodology.md) | [Contributing](CONTRIBUTING.md) |
+| [Sample results](docs/samples/README.md) | [Integrations](docs/integrations.md), [Firewall](docs/firewall.md) | [Methodology](docs/methodology.md) | [Contributing](CONTRIBUTING.md) |
 | [Troubleshooting](docs/troubleshooting.md) | [API and data formats](docs/api.md) | [Limitations](docs/limitations.md) | [Roadmap](docs/roadmap.md) |
 
 Also: [check reference](docs/checks.md), [research and standards](docs/research.md),
@@ -104,7 +116,7 @@ Also: [check reference](docs/checks.md), [research and standards](docs/research.
 ## What it does not do
 
 SecureFlow does not prove that a system is secure. It does not scan networks, test running
-applications, look up vulnerable dependencies, or certify compliance. The Wazuh, pfSense and
+applications, look up vulnerable dependencies, or certify compliance. The Wazuh, firewall and
 agent integrations are tested with files and simulations, not with live systems. Read the
 [limitations](docs/limitations.md) before relying on a result.
 

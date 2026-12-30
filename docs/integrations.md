@@ -5,7 +5,9 @@
 | Claude Code hook | Agent to SecureFlow | Real hook process with documented payloads | A live Claude Code session |
 | Wazuh configuration | Wazuh to SecureFlow | Synthetic `ossec.conf` files | A configuration from a running manager |
 | Wazuh events and rules | SecureFlow to Wazuh | Structure, levels and ids of the generated files | Loading in a manager |
-| pfSense | pfSense to SecureFlow | Synthetic exports; optional local tests with a private real export | Importing a corrected file into a device |
+| pfSense | File to SecureFlow and back | Synthetic exports; optional local tests with a private real export | Importing an edited file into a device |
+| OPNsense | File to SecureFlow and back | Synthetic files; generated elements compared with the OPNsense model definitions | A real export; importing an edited file |
+| FortiGate | File to SecureFlow and back | Synthetic files; parser also tried with Batfish samples | A real backup; importing a file or running the commands |
 | Code scanning | SecureFlow to GitHub | Properties GitHub documents as required | An upload |
 | CI | | Exit codes and wheel, run locally | The hosted workflow |
 
@@ -142,19 +144,16 @@ file; each export contains the complete assessment.
 `integrations/siem/wazuh/sigma-to-wazuh.py` converts generated Sigma rules into rule drafts. See
 its [README](../integrations/siem/wazuh/README.md).
 
-## pfSense
+## Firewalls
 
-Export the configuration in **Diagnostics > Backup & Restore** and protect the file: it contains
-secrets.
+pfSense, OPNsense and FortiGate files can be audited, questioned and edited. Protect the files: they
+contain secrets.
 
 ```bash
-secureflow audit-firewall --config pfsense.xml --report firewall.json --markdown firewall.md
-secureflow plan-firewall --config pfsense.xml --changes changes.json
-secureflow apply-firewall --config pfsense.xml --plan changes.json --output pfsense-new.xml --confirm
+secureflow audit-firewall --config config.xml --report firewall.json --markdown firewall.md
+secureflow plan-firewall --config config.xml --edits edit.json
+secureflow edit-firewall --config config.xml --edits edit.json
 ```
 
-- `plan-firewall` disables exposed rules instead of deleting them. Changes that need a value from
-  you are marked `manual`.
-- `apply-firewall` writes a new file and a backup. It refuses a plan made for another
-  configuration and never contacts a firewall.
-- Review the new file and test it on a lab device before restoring it anywhere.
+The last command is a preview. The [firewall guide](firewall.md) explains how to confirm it and how an
+agent should use it. Test the new file on a lab device before you import it anywhere.

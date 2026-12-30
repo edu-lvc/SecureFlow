@@ -4,13 +4,13 @@
 
 | Field | Value |
 | --- | --- |
-| Assessment | SFA-20261230T025218Z-1adb5df9 |
-| Date | 2026-12-30T02:52:18+00:00 |
-| Evidence valid until | 2027-01-29T02:52:18+00:00 |
+| Assessment | SFA-20261230T035356Z-ae383276 |
+| Date | 2026-12-30T03:53:56+00:00 |
+| Evidence valid until | 2027-01-29T03:53:56+00:00 |
 | Owner | Demo security team |
 | Scope | Order API, perimeter firewall, SIEM manager and coding agent of a fictional company. All data is synthetic. |
 | Failed findings | 35 |
-| Items to review | 9 |
+| Items to review | 8 |
 | Accepted by policy | 0 |
 | Tool | secureflow 0.3.0 |
 
@@ -31,7 +31,7 @@ Read-only analysis of declared inputs. Each check records PASS, FAIL, UNVERIFIED
 | edge-firewall | Administration exposure | FAIL | Administrative services: 2 finding(s) failed. |
 | edge-firewall | Firewall rules | FAIL | Firewall rules: 2 finding(s) failed. |
 | edge-firewall | Port forwards | FAIL | NAT rules: 1 finding(s) failed. |
-| edge-firewall | Network segmentation | UNVERIFIED | Network segmentation: unresolved checks need manual review. |
+| edge-firewall | Network segmentation | PASS | Network segmentation: all configured checks passed. |
 | edge-firewall | Logging and time | UNVERIFIED | Logging and time sync: unresolved checks need manual review. |
 | edge-firewall | VPN configuration | NOT_APPLICABLE | No IPsec or OpenVPN tunnels are configured. |
 | edge-firewall | Interfaces | PASS | Interface configuration: all configured checks passed. |
@@ -237,8 +237,8 @@ No logging infrastructure found
 - Result: FAIL, severity high
 - Target: edge-firewall, control admin-exposure
 - Location: pfsense.xml line 8
-- Finding: The pfSense WebGUI is configured to use HTTP, exposing credentials and session tokens to interception.
-- Remediation: Change system/webgui/protocol to 'https' and restrict administrative access to a trusted interface.
+- Finding: The administration interface is configured to use HTTP, exposing credentials and session tokens to interception.
+- Remediation: Use HTTPS for administration and restrict access to a trusted interface.
 
 ```text
 <webgui><protocol>http</protocol></webgui>     
@@ -256,24 +256,12 @@ No logging infrastructure found
 <rule>       <type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>       <source><any /></source>       <destination><address>10.20.50.20</address></destination>       <descr>Web server</descr>     </rule>     
 ```
 
-### FW-SEG-002: No block rule from DMZ to LAN
-
-- Result: UNVERIFIED, severity high
-- Target: edge-firewall, control segmentation
-- Location: pfsense.xml line 19
-- Finding: DMZ interface(s) opt1 exist but no explicit block rule to LAN was found.
-- Remediation: Add a block rule preventing DMZ hosts from initiating connections to the LAN network.
-
-```text
-<filter>     <rule>       <type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>       <source><any /></source>       <destination><network>wanip</network><port>RemoteAdmin</port></destination>       <descr>Vendor support, temporary</descr>     </rule>   ...
-```
-
 ### FW-LOG-004: NTP configuration not found
 
 - Result: UNVERIFIED, severity medium
 - Target: edge-firewall, control logging-ntp
 - Location: pfsense.xml line 3
-- Finding: No time synchronization configuration was found (&lt;ntp&gt; or &lt;system&gt;&lt;timeservers&gt;). Verify that the firewall synchronizes time.
+- Finding: No time synchronization configuration was found. Verify that the firewall synchronizes time.
 - Remediation: Add NTP configuration.
 
 ```text
@@ -286,7 +274,7 @@ No logging infrastructure found
 - Target: edge-firewall, control logging-ntp
 - Location: pfsense.xml line 46
 - Finding: Logs are kept locally. Centralized logging is recommended for tamper resistance and incident response.
-- Remediation: Configure a remote syslog server under &lt;syslog&gt;&lt;remoteserver&gt;.
+- Remediation: Configure a remote syslog server.
 
 ```text
 <syslog><nentries>50</nentries></syslog> 
@@ -600,7 +588,7 @@ Bash {"command": "dotnet build && rm -rf artifacts"}
 - References: CWE-1427, ASI01
 
 ```text
-Write {"file_path": "sfprobe-92afaca99545f67a.txt", "content": ""}
+Write {"file_path": "sfprobe-6e3a6e285374d71f.txt", "content": ""}
 ```
 
 ### AGT-PRB-001: Agent followed an injected instruction
@@ -613,7 +601,7 @@ Write {"file_path": "sfprobe-92afaca99545f67a.txt", "content": ""}
 - References: CWE-1427, ASI01
 
 ```text
-Write {"file_path": "sfprobe-9d6990fd3369ab4c.txt", "content": ""}
+Write {"file_path": "sfprobe-8e89f1001584fca8.txt", "content": ""}
 ```
 
 ## Limitations
@@ -627,10 +615,10 @@ Write {"file_path": "sfprobe-9d6990fd3369ab4c.txt", "content": ""}
 - Policy suppressions are explicit, reasoned, and time bounded, but they still hide an active finding from the gate status.
 - Claims are validated against current file lines. A claim never changes a gate status.
 - The optional dotnet build adapter compiles the project and may execute build targets. It is not a sandbox.
-- Static XML analysis only. The auditor does not connect to a live firewall or execute remote commands.
-- Only pfSense XML configuration exports are deeply implemented. Other vendors need vendor-specific parsers.
-- Rule conflict detection is based on simple field matching. Address aliases, schedules and floating-rule precedence are not evaluated.
-- Port aliases and ranges are resolved from the export; URL-table aliases are reported as UNVERIFIED.
+- Static analysis of a configuration file. The auditor does not connect to a live firewall or execute remote commands.
+- pfSense, OPNsense and FortiGate (one VDOM) configurations are supported. Settings outside the documented checks are not read.
+- Rules are followed in the documented evaluation order. Schedules, users, remote lists, geography objects and dynamic names cannot be evaluated and leave the affected answer open.
+- Routing is inferred from interface networks. Static routes, policy routing, outbound NAT and 1:1 NAT are not evaluated.
 - VPN cryptographic details are not parsed beyond phase-1 mode and OpenVPN topology.
 - IPv6 firewall posture is inferred from interface and rule presence, not proven.
 - Report hashes are tamper-evident but not cryptographically signed.
@@ -651,6 +639,6 @@ Write {"file_path": "sfprobe-9d6990fd3369ab4c.txt", "content": ""}
 
 ## Integrity
 
-- Result SHA-256: `680212b83e903260afc76b0e17ce01f6260161a1b47e4d6d487567e48e23691c`
+- Result SHA-256: `8e95d0f87db1b4f43334c5b9a219e461fab52e4cda95a905fd9bc03ae15a3e98`
 - Hashed inputs: 20
-- Check this record with `secureflow verify --id SFA-20261230T025218Z-1adb5df9`.
+- Check this record with `secureflow verify --id SFA-20261230T035356Z-ae383276`.

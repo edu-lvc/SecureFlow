@@ -6,7 +6,7 @@ are invented, and the "agent" in the injection test is a script, not a language 
 
 | File | What it shows |
 | --- | --- |
-| [weak-setup.md](weak-setup.md) | Markdown report of the weak setup: 35 failed findings, 9 to review |
+| [weak-setup.md](weak-setup.md) | Markdown report of the weak setup: 35 failed findings, 8 to review |
 | [weak-setup.html](weak-setup.html) | The same assessment as a self-contained HTML report |
 | [weak-setup.sarif](weak-setup.sarif) | The same assessment as SARIF 2.1.0 |
 | [weak-setup.wazuh.jsonl](weak-setup.wazuh.jsonl) | The same assessment as events for Wazuh |

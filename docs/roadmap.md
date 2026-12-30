@@ -15,18 +15,19 @@ based on pilot feedback, security reports, and ecosystem demand.
 
 Status: implemented on the development branch, not released.
 
-- [x] Workspaces with application, pfSense, Wazuh and agent targets, and profiles.
+- [x] Workspaces with application, firewall, Wazuh and agent targets, and profiles.
 - [x] Ledger, verification, comparison and accepted risks with expiry.
 - [x] Agent configuration audit, tool-call policy, recorder hook and injection probes.
 - [x] Wazuh configuration audit, event export and rules.
 - [x] SARIF, HTML, Markdown and JSON exports; gate on new findings.
 - [x] Local web console.
+- [x] OPNsense and FortiGate, packet questions, and firewall edits with preview and confirmation.
 
 ## Next
 
 - [ ] Verify the Claude Code hook in a live session, and the probes with real agents.
 - [ ] Load the generated rules in a Wazuh test manager.
-- [ ] Restore a corrected configuration in a pfSense lab device.
+- [ ] Import edited configurations into pfSense, OPNsense and FortiGate lab devices.
 - [ ] Run the CI workflow on hosted runners.
 - [ ] External anchor for the newest ledger entry, such as a signed Git tag.
 - [ ] Compare a log with the agent transcript to find calls that were not recorded.
@@ -38,7 +39,8 @@ Status: implemented on the development branch, not released.
 - [x] Curated MITRE ATT&CK mapping and Sigma generation from gate findings.
 - [ ] Improve Sigma rule fidelity for C# controls (more specific selection logic).
 - [ ] Add coverage-gap analysis by control and MITRE technique.
-- [ ] Add OPNsense firewall parser and analyzer.
+- [ ] Evaluate static routes, outbound NAT and 1:1 NAT.
+- [ ] Add further firewall vendors on the neutral model, for example PAN-OS and MikroTik.
 - [ ] Recognize `record` controllers and broaden endpoint discovery beyond conventional
   controllers and mutating minimal API methods.
 - [ ] Add object-level authorization review cues: owner/tenant parameters, `FindAsync`/query by

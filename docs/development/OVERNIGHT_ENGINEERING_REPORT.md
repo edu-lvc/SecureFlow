@@ -11,7 +11,7 @@ results as verifiable evidence and shows them in a command line, reports and a l
 The work also found that the 0.2.1 firewall audit **passed exposed configurations** and could write
 secrets to reports. Both are corrected. Results of that version should not be relied on.
 
-All 293 tests pass on Python 3.9 and 3.12 (5 skipped). The Wazuh, pfSense and agent integrations are
+All 405 tests pass on Python 3.9 and 3.12 (5 skipped). The Wazuh, firewall and agent integrations are
 tested with synthetic data only and are not verified live.
 
 ## 2. Product vision implemented
@@ -35,7 +35,7 @@ See [architecture](../architecture.md) and [decisions](../decisions/README.md).
 | Assessment | Workspaces, profiles, accepted risks with expiry, gate on new findings |
 | Evidence | Ledger, optional HMAC, verdicts, comparison |
 | AI security | Configuration audit, tool-call recorder, policy audit, injection probes |
-| Infrastructure | Wazuh audit, corrected pfSense audit and plans |
+| Infrastructure | Wazuh audit; pfSense, OPNsense and FortiGate audit, questions and confirmed edits |
 | Reporting | HTML, Markdown, SARIF, JSON, Wazuh events and rules |
 | Interface | Local console, demo, check catalog |
 
@@ -77,13 +77,13 @@ None at run time. CI installs ruff, bandit and build as development tools.
 
 | Command | Result |
 | --- | --- |
-| `python tests/run_parallel.py` (3.12) | `Ran 293 tests in 55 classes (skipped=5): OK` |
-| `py -3.9 tests/run_parallel.py` | `Ran 293 tests in 55 classes (skipped=5): OK` |
+| `python tests/run_parallel.py` (3.12) | `Ran 405 tests in 55 classes (skipped=5): OK` |
+| `py -3.9 tests/run_parallel.py` | `Ran 405 tests in 55 classes (skipped=5): OK` |
 | `python tests/ci_gate_smoke.py` | `CI gate smoke test passed.` |
 | `ruff check skill integrations tests tools` | `All checks passed!` |
 | `bandit -r skill integrations --severity-level high` | No findings |
 | `dotnet build`, both examples | 0 warnings, 0 errors |
-| Wheel in a clean environment, `secureflow demo` | 35 failed and 9 to review, then 0 and 0; `TRUSTED` |
+| Wheel in a clean environment, `secureflow demo` | 35 failed and 8 to review, then 0 and 0; `TRUSTED` |
 | Console in Chromium | No console errors, no horizontal overflow at 390 px |
 
 The skipped tests need a private pfSense export. A log of 50,000 tool calls was audited in 9.7
@@ -138,7 +138,7 @@ secureflow serve --open
 
 1. **Overview**: the corrected setup passes and the evidence is trusted.
 2. **History**: open the older assessment and look at its findings and evidence.
-3. **Compare**: 44 findings resolved.
+3. **Compare**: 43 findings resolved.
 4. Edit `infrastructure/pfsense.xml` and reload. The evidence becomes stale.
 5. In a terminal, change a value in `.secureflow/assessments/` and run `secureflow verify`. The verdict
    is `TAMPERED`.
@@ -162,8 +162,9 @@ unchanged. Nothing was pushed.
 | `e1e249d` | Check reference, samples, screenshots |
 | `51ba1ce` | Skill documentation |
 | `a38a123` | Product documentation |
+| `02d6cf1` | Neutral firewall model, OPNsense and FortiGate |
 
-This report and the engineering records follow in the last commit.
+The firewall editor, its documentation and this report follow in the last commits.
 
 ## 16. Recommended next steps
 

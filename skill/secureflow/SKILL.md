@@ -92,7 +92,7 @@ Follow the phases in order. Scale the depth to the risk; do not skip evidence.
 ### Phase 4 — Review the change
 
 - Review the diff and the surrounding code, not only the added lines.
-- Use `references/checklists.md` for the five baseline controls.
+- Use `references/checklists.md` for the six baseline controls.
 - Look for missing authorization on object access, not only on routes.
 - Look for secrets in source, configuration, tests, fixtures, and CI files.
 - Look for missing security-relevant logging on authentication, authorization, and admin events.
@@ -119,6 +119,18 @@ python skill/secureflow/scripts/secureflow-gate.py audit-firewall \
   --report firewall-report.json \
   --markdown firewall-report.md
 ```
+
+For a project that also has a firewall export, a Wazuh configuration or agent settings, assess all
+of them together and keep the result as evidence:
+
+```bash
+python skill/secureflow/scripts/secureflow-gate.py init
+python skill/secureflow/scripts/secureflow-gate.py assess
+python skill/secureflow/scripts/secureflow-gate.py verify
+```
+
+`init` proposes targets in `secureflow.json`; confirm the scope with the user before `assess`.
+`references/assessment.md` covers targets, agent audits and the meaning of the verdicts.
 
 If the skill is installed elsewhere, use the installed path to `scripts/secureflow-gate.py`.
 Add `--claims secureflow-claims.json` to audit agent claims. Add `--build` only when compiling
@@ -216,6 +228,7 @@ Load only what the task needs:
 - `references/secure-coding-csharp.md` — C# and ASP.NET Core implementation guidance.
 - `references/checklists.md` — review checklists for the six baseline controls.
 - `references/gate.md` — gate architecture, rules, policy, claims, and report schema.
+- `references/assessment.md` — workspaces, evidence verification, and agent and Wazuh audits.
 - `references/firewall.md` — firewall assessment with pfSense.
 - `references/detection-engineering.md` — MITRE mapping, Sigma generation, and coverage ledger.
 - `references/incident-response.md` — incident response templates and workflow.

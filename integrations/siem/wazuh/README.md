@@ -1,32 +1,27 @@
-# Wazuh adapter for SecureFlow Sigma rules
+# Sigma to Wazuh converter
 
-This is an optional, desacoplada adapter. It transforms SecureFlow-generated Sigma
-rules into Wazuh rule XML stubs. The stubs must be reviewed before deployment.
+Converts the Sigma rules that SecureFlow generates into Wazuh rule drafts. Review them before use.
 
-## What it does
-
-- Reads Sigma rules (YAML or JSON) from a directory.
-- Emits Wazuh XML rule fragments with `<group>`, `<rule>`, `<match>`, and `<description>` tags.
-- Maps Sigma `logsource` fields to Wazuh `location` hints when possible.
-- Preserves MITRE technique IDs in `<mitre>` tags where supported by the Wazuh version.
-
-## What it does NOT do
-
-- It does not install rules into a Wazuh manager.
-- It does not validate against Wazuh's XML schema.
-- It does not replace Sigma; it is a translation helper.
+To send assessment **results** to Wazuh, use `secureflow export --format wazuh` and
+`secureflow wazuh-rules` instead. See [integrations](../../../docs/integrations.md#wazuh).
 
 ## Usage
 
-```powershell
-python integrations/siem/wazuh/sigma-to-wazuh.py --sigma-out sigma-rules --out wazuh-rules.xml
+```bash
+python integrations/siem/wazuh/sigma-to-wazuh.py --sigma-out sigma-rules --out wazuh-rules.xml --base-id 100700
 ```
 
-Copy the generated XML into your Wazuh manager's custom rule directory
-(typically `/var/ossec/etc/rules/`) and restart the manager after review.
+- Rules get numeric ids from `--base-id` (default 100700, allowed 100000 to 119000). Make sure they
+  are free. The Sigma id stays in the description.
+- Sigma wildcards become case-insensitive PCRE2 expressions.
+- MITRE ATT&CK techniques are kept.
+
+Test the file with `wazuh-logtest` on a test manager before you copy it to `/var/ossec/etc/rules/`.
 
 ## Limitations
 
-- Sigma `detection` logic is reduced to a set of `<match>` and `<field>` hints.
-- Complex condition trees (`and`, `or`, `not`, `near`) are emitted as comments for manual review.
-- Only `windows`, `sysmon`, `webserver`, and `okta` logsource products have coarse mappings.
+- The Sigma condition is kept only as a comment. All fields of a rule must match, which differs from
+  conditions with `or` or `not`.
+- Field names are not mapped to the names of Wazuh decoders.
+- Only the subset of YAML that SecureFlow writes is read.
+- The output is tested as XML, not in a Wazuh manager.

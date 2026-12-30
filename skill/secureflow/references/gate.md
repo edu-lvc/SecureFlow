@@ -2,7 +2,7 @@
 
 The gate is an independent, deterministic verifier. It inspects source and configuration, produces
 evidence, and never trusts agent claims. It is intentionally narrower than a vulnerability
-scanner: it verifies the five baseline controls for C# and ASP.NET Core and reports exactly what
+scanner: it verifies the six baseline controls for C# and ASP.NET Core and reports exactly what
 it could and could not establish.
 
 ## Design goals

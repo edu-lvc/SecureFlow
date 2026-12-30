@@ -16,18 +16,18 @@ It is **not** a live vulnerability scanner and it does not replace packet-level 
 
 ## Modes
 
-`secureflow-gate firewall audit --config config.xml`
+`secureflow-gate audit-firewall --config config.xml`
 : Read-only assessment. Generates a report with `PASS`, `FAIL`, `UNVERIFIED`, or
   `NOT_APPLICABLE` statuses.
 
-`secureflow-gate firewall plan --config config.xml --changes changes.json`
+`secureflow-gate plan-firewall --config config.xml --changes changes.json`
 : Proposes configuration changes, explains consequences, and writes a change plan. Does not
   modify the source file.
 
-`secureflow-gate firewall apply --config config.xml --plan changes.json --output new.xml --backup backup.xml --confirm`
+`secureflow-gate apply-firewall --config config.xml --plan changes.json --output new.xml --backup backup.xml --confirm`
 : Applies a previously approved plan, writes the modified configuration, keeps a backup, and
-  re-audits the result. `--confirm` is required. Without it the command prints the plan and
-  exits.
+  re-audits the result. `--confirm` is required. Without it the command
+  refuses to run.
 
 Dry-run is the default behavior for `audit` and `plan`. `apply` is the only mode that writes a
 new configuration, and it always requires an explicit flag.
@@ -59,8 +59,8 @@ report snippets. The original file is never modified by `audit` or `plan`.
 ## Limitations
 
 - Only pfSense XML is supported. OPNsense, FortiGate, PAN-OS, Cisco ASA are not implemented.
-- The parser is heuristic. Complex aliases, schedules, floating rules, and custom packages may be
-  skipped.
+- The parser is heuristic. Port aliases, ranges and floating rules on WAN are evaluated; address
+  aliases, schedules, rule precedence and custom packages are not.
 - `apply` rewrites XML using element replacement; namespace changes or unsupported elements may be
   lost. Always review the output and keep the backup.
 - The module cannot prove that a rule is actively hit or that traffic behaves as intended.

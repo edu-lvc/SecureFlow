@@ -14,5 +14,15 @@ workflow.
 - The optional `--build` gate adapter runs `dotnet build`. Enable it only in an environment
   where compiling the target repository is acceptable.
 
+## Audit settings and record tool calls
+
+`secureflow audit-agent --path .` reviews the settings, MCP servers, hooks and instruction files of
+a project. `settings-hook.example.json` in this directory records every requested tool call in a
+redacted, hash-chained log. Merge it into `.claude/settings.json` by hand, and add
+`.secureflow-trace/` to `.gitignore`. The steps are in
+[docs/integrations.md](../../docs/integrations.md#claude-code).
+
+The hook was tested as a process with documented payloads, not in a live Claude Code session.
+
 The installer and file layout are tested. Live Claude Code discovery and prompt invocation were
 not automated in this release candidate.

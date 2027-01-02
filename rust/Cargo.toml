@@ -1,0 +1,26 @@
+[package]
+name = "secureflow"
+version = "1.0.0"
+edition = "2021"
+description = "Evidence-driven security assessment for applications, firewalls, SIEM configuration and AI agents"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "secureflow"
+path = "src/main.rs"
+
+[dependencies]
+# Every dependency needs a reason; see rust/README.md.
+fancy-regex = "0.14"
+sha2 = "0.10"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+getrandom = "0.3"
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

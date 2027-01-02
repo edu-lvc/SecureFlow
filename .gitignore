@@ -56,3 +56,6 @@ secureflow-demo/
 
 # Browser automation output
 .playwright-mcp/
+
+# Rust build output
+/rust/target/
